@@ -22,7 +22,10 @@ _DECODER = json.JSONDecoder()
 _PUSH_CALL = "self.__next_f.push("
 
 # Start of a flight row: ``<hex id>:`` optionally followed by a type tag.
-_ROW_START = re.compile(r"\n?([0-9a-f]{1,4}):(T[0-9a-f]+,|[\[{\"0-9tfn-])")
+# Uppercase tags are module/error rows (``3:I[...]``, ``4:E{...}``); without
+# them a text row whose declared length overshoots cannot find its boundary and
+# swallows the rows that follow.
+_ROW_START = re.compile(r"\n?([0-9a-f]{1,4}):(T[0-9a-f]+,|[\[{\"0-9tfnA-Z-])")
 _TEXT_HEADER = re.compile(r"T([0-9a-f]+),")
 _REF = re.compile(r"^\$([0-9a-f]+)$")
 

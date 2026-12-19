@@ -9,8 +9,10 @@ import unittest
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
-from immunefi import config
+from immunefi import config, docs
+from immunefi import scraper as scraper_module
 from immunefi.http import HttpClient
 from immunefi.scraper import ImmunefiScraper
 
@@ -90,6 +92,52 @@ class _SiteHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *args: object) -> None:
         pass
+
+
+class DocumentLimitTests(unittest.TestCase):
+    def test_zero_max_docs_downloads_nothing(self):
+        calls = []
+
+        class _FakeFetcher:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def fetch(self, url, title, category="documentation"):
+                calls.append(url)
+                return docs.Document(
+                    url=url,
+                    title=title,
+                    category=category,
+                    kind="page",
+                    status="ok",
+                    content="# doc",
+                )
+
+        record = {
+            "slug": "demo",
+            "project": "Demo",
+            "documentation": [
+                {"title": "One", "url": "https://docs.demo.xyz/one"},
+                {"title": "Two", "url": "https://docs.demo.xyz/two"},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            scraper_module, "DocumentFetcher", _FakeFetcher
+        ), mock.patch.object(scraper_module.ImmunefiScraper, "list_bounties", return_value=[record]), mock.patch.object(
+            scraper_module.ImmunefiScraper,
+            "get_program",
+            return_value={"slug": "demo", "project": "Demo"},
+        ):
+            with scraper_module.ImmunefiScraper(allow_playwright=False) as scraper:
+                result = scraper.scrape(
+                    save_dir=tmp,
+                    export_format="json",
+                    fetch_docs=True,
+                    max_docs_per_program=0,
+                    progress=False,
+                )
+        self.assertEqual(calls, [])
+        self.assertEqual(result[0]["docs"], [])
 
 
 class ResumeTests(unittest.TestCase):

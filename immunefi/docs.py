@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 
 from . import config
 from .http import HttpClient
@@ -191,15 +191,19 @@ class DocumentFetcher:
 
     def _fetch_github_file(self, document: Document) -> None:
         raw_url = _raw_github_url(document.url) or document.url
-        text = self.client.get_text(raw_url)
-        if not text:
-            document.status = "empty"
-            document.error = "GitHub file not reachable"
-            return
-        if raw_url.lower().endswith(".pdf"):
+        if urlparse(raw_url).path.lower().endswith(".pdf"):
             data = self.client.get_bytes(raw_url, max_bytes=self.max_bytes)
-            document.content = pdf_to_markdown(data or b"", title=document.title)
+            if data is None:
+                document.status = "empty"
+                document.error = "PDF download failed or exceeded size limit"
+                return
+            document.content = pdf_to_markdown(data, title=document.title)
         else:
+            text = self.client.get_text(raw_url)
+            if not text:
+                document.status = "empty"
+                document.error = "GitHub file not reachable"
+                return
             document.content = self._as_markdown(text, raw_url, document.title)
         document.status = "ok"
         document.url = raw_url

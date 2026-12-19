@@ -192,6 +192,25 @@ class RealPayloadFieldTests(unittest.TestCase):
                 self.assertIsNone(normalized["address"])
                 self.assertIsNone(normalized["chain"])
 
+    def test_address_and_chain_come_from_any_asset_url(self):
+        asset = {
+            "type": "smart_contract",
+            "url": (
+                "https://app.example.org/vault "
+                "https://arbiscan.io/address/0x489ee077994B6658eAfA855C308275EAd8097C4A"
+            ),
+        }
+        normalized = parsers.normalize_program({"assets": [asset]})["assets"][0]
+        self.assertEqual(normalized["url"], "https://app.example.org/vault")
+        self.assertEqual(normalized["urls"][1], "https://arbiscan.io/address/0x489ee077994B6658eAfA855C308275EAd8097C4A")
+        self.assertEqual(normalized["address"], "0x489ee077994B6658eAfA855C308275EAd8097C4A")
+        self.assertEqual(normalized["chain"], "Arbitrum")
+
+    def test_string_ecosystem_tag_is_not_split_into_characters(self):
+        record = parsers.normalize_program({"tags": {"ecosystem": "Ethereum"}})
+        self.assertEqual(record["ecosystems"], ["Ethereum"])
+        self.assertEqual(record["chains"], ["Ethereum"])
+
     def test_kyc_free_submission_and_paused_flags_from_real_summaries(self):
         summaries = {item["slug"]: item for item in fixture("index_summaries.json")}
         records = {

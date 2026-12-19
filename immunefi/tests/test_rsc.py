@@ -66,6 +66,23 @@ class ParseFlightTests(unittest.TestCase):
         self.assertEqual(rows["2"], text)
         self.assertEqual(rows["3"], ["tail"])
 
+    def test_text_length_overshoot_before_module_row_is_repaired(self):
+        # A text row's declared length can overshoot into the next row.  That
+        # row may be an uppercase-tag module reference (``3:I[...]``), which the
+        # boundary scan must still recognise.
+        text = "Body text that ends here."
+        payload = "\n".join(
+            [
+                f"2:T{len(text) + 4:x},{text}",
+                '3:I[1234,["chunk"],"abc"]',
+                '4:["tail"]',
+            ]
+        )
+        rows = rsc.parse_flight(payload)
+        self.assertEqual(rows["2"], text)
+        self.assertEqual(rows["3"], [1234, ["chunk"], "abc"])
+        self.assertEqual(rows["4"], ["tail"])
+
     def test_undefined_reference_becomes_none(self):
         rows = rsc.parse_flight('1:{"value":"$undefined"}')
         self.assertIsNone(rsc.resolve(rows["1"], rows)["value"])

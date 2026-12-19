@@ -324,15 +324,26 @@ def _coalesce(*values: Any) -> Any:
 
 
 def _normalize_asset(asset: Mapping[str, Any]) -> dict[str, Any]:
-    raw_url = asset.get("url")
-    urls = all_urls(raw_url) or ([raw_url] if isinstance(raw_url, str) and raw_url else [])
+    urls: list[str] = []
+    for value in (asset.get("url"), asset.get("urls")):
+        if isinstance(value, str):
+            urls.extend(all_urls(value) or ([value] if value.startswith("http") else []))
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                if isinstance(item, str) and item:
+                    urls.extend(all_urls(item) or ([item] if item.startswith("http") else []))
+    urls = dedupe(urls)
     url = urls[0] if urls else None
+    # A scope may list a frontend first and the explorer second; derive the
+    # chain/address from whichever URL actually carries them.
+    address = next((found for found in map(_address_from_url, urls) if found), None)
+    chain = next((found for found in map(_chain_from_url, urls) if found), None)
     return {
         "type": asset.get("type"),
         "url": url,
         "urls": urls,
-        "address": _address_from_url(url) if url else None,
-        "chain": _chain_from_url(url) if url else None,
+        "address": address,
+        "chain": chain,
         "description": clean_text(asset.get("description")),
         "added_at": iso_date(asset.get("addedAt")),
         "is_safe_harbor": bool(asset.get("isSafeHarbor")),
@@ -483,7 +494,9 @@ def normalize_program(
     github_urls = collect_github_urls(payload)
     github_repos = github_repo_urls(github_urls)
 
-    ecosystems = list(tags.get("ecosystem") or [])
+    ecosystems = [
+        str(item) for item in as_list(tags.get("ecosystem")) if str(item).strip()
+    ]
     chains = ecosystems or dedupe(asset.get("chain") or "" for asset in assets)
 
     documentation = _dedupe_dicts(

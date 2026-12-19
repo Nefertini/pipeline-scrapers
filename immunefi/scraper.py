@@ -120,7 +120,11 @@ class ImmunefiScraper:
             )
 
         fetch_docs = bool(directory) if fetch_docs is None else fetch_docs
-        max_docs = max_docs_per_program or config.DEFAULT_MAX_DOCS_PER_PROGRAM
+        max_docs = (
+            config.DEFAULT_MAX_DOCS_PER_PROGRAM
+            if max_docs_per_program is None
+            else max(0, int(max_docs_per_program))
+        )
         fetcher = DocumentFetcher(self.client, allow_playwright=self.allow_playwright) if fetch_docs else None
 
         checkpoint = None

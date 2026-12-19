@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from immunefi import docs
 
@@ -59,6 +60,34 @@ class SlugTests(unittest.TestCase):
         self.assertEqual(docs.slugify("https://x.test/a b/c?d=1"), "https-x-test-a-b-c-d-1")
         self.assertEqual(docs.slugify(""), "document")
         self.assertLessEqual(len(docs.slugify("x" * 200)), 60)
+
+
+class GitHubPdfTests(unittest.TestCase):
+    def test_pdf_github_file_is_downloaded_once(self):
+        class _CountingClient:
+            def __init__(self):
+                self.text_calls = 0
+                self.bytes_calls = 0
+
+            def get_text(self, url, **kwargs):
+                self.text_calls += 1
+                return "%PDF-1.4 binary"
+
+            def get_bytes(self, url, **kwargs):
+                self.bytes_calls += 1
+                return b"%PDF-1.4 binary"
+
+        client = _CountingClient()
+        fetcher = docs.DocumentFetcher(client, allow_playwright=False)
+        with mock.patch.object(docs, "pdf_to_markdown", return_value="# Audit\n"):
+            document = fetcher.fetch(
+                "https://github.com/demo/repo/blob/main/report.pdf", "Audit"
+            )
+        self.assertEqual(document.status, "ok")
+        self.assertEqual(document.kind, "github_file")
+        self.assertEqual(client.text_calls, 0)
+        self.assertEqual(client.bytes_calls, 1)
+        self.assertEqual(document.content, "# Audit\n")
 
 
 class WriteDocumentsTests(unittest.TestCase):
