@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 from urllib.parse import urlparse
 
+from . import config
+
 _URL_RE = re.compile(r"https?://[^\s)\]|<>\"'`,]+")
 _REF_LIKE = re.compile(r"^\$[0-9a-zA-Z]+$")
 _GITHUB_REPO_RE = re.compile(
@@ -22,6 +24,101 @@ _GITHUB_PATH_RE = re.compile(
     r"^https?://(?:www\.)?github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+?)/"
     r"(?P<kind>blob|tree|raw)/(?P<ref>[^/]+)/(?P<path>.*)$"
 )
+_RAW_GITHUB_RE = re.compile(
+    r"^https?://raw\.githubusercontent\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+?)/"
+)
+
+# Explorer hosts that identify a chain. The chain is not a separate field in
+# the Immunefi payload; for address assets it is only encoded in the explorer URL.
+_EXPLORER_CHAINS = {
+    "etherscan.io": "Ethereum",
+    "arbiscan.io": "Arbitrum",
+    "polygonscan.com": "Polygon",
+    "basescan.org": "Base",
+    "snowtrace.io": "Avalanche",
+    "bscscan.com": "BSC",
+    "optimistic.etherscan.io": "Optimism",
+    "gnosisscan.io": "Gnosis",
+    "rootstock.blockscout.com": "Rootstock",
+    "tronscan.org": "Tron",
+    "scrollscan.com": "Scroll",
+    "hyperevmscan.io": "HyperEVM",
+    "sonicscan.org": "Sonic",
+    "katanascan.com": "Katana",
+    "celoscan.io": "Celo",
+    "snowscan.xyz": "Avalanche",
+    "moonscan.io": "Moonbeam",
+    "uniscan.xyz": "Unichain",
+    "ftmscan.com": "Fantom",
+    "solscan.io": "Solana",
+    "explorer.solana.com": "Solana",
+    "explorer.mantle.xyz": "Mantle",
+    "explore.tempo.xyz": "Tempo",
+    "hecoinfo.com": "Heco",
+    "explorer.intuition.systems": "Intuition",
+    "berascan.com": "Berachain",
+    "explorer.zksync.io": "zkSync",
+    "worldscan.org": "World Chain",
+    "plasmascan.to": "Plasma",
+    "seitrace.com": "Sei",
+    "seiscan.io": "Sei",
+    "explorer.inkonchain.com": "Ink",
+    "robinhoodchain.blockscout.com": "Robinhood Chain",
+    "explorer.plume.org": "Plume",
+    "lineascan.build": "Linea",
+    "explorer.tac.build": "TAC",
+    "fraxscan.com": "Fraxtal",
+    "explorer.hemi.xyz": "Hemi",
+    "explorer.gobob.xyz": "Bob",
+    "explorer.immutable.com": "Immutable",
+    "explorer.aptoslabs.com": "Aptos",
+    "tonviewer.com": "TON",
+    "tonscan.org": "TON",
+    "explorer.morphl2.io": "Morph",
+    "megaeth.blockscout.com": "MegaETH",
+    "flarescan.com": "Flare",
+    "flare-explorer.flare.network": "Flare",
+    "monadscan.com": "Monad",
+    "cornscan.io": "Corn",
+    "mantlescan.xyz": "Mantle",
+    "evm.confluxscan.net": "Conflux",
+    "unichain.blockscout.com": "Unichain",
+    "explorer.morph.network": "Morph",
+    "stellar.expert": "Stellar",
+    "explorer.iota.org": "IOTA",
+    "zkevm.polygonscan.com": "Polygon zkEVM",
+    "lora.algokit.io": "Algorand",
+    "hashscan.io": "Hedera",
+    "explorer.hiro.so": "Stacks",
+    "aurorascan.dev": "Aurora",
+    "blockexplorer.boba.network": "Boba",
+    "explorer.zora.energy": "Zora",
+    "explorer.mainnet.aurora.dev": "Aurora",
+    "explore.mainnet.tempo.xyz": "Tempo",
+    "explorer.optimism.io": "Optimism",
+    "moonbeam.moonscan.io": "Moonbeam",
+    "robin.etherscan.io": "Robinhood Chain",
+    "explorer.zero.network": "Zero",
+    "horizen-testnet.explorer.caldera.xyz": "Horizen",
+    "beratrail.io": "Berachain",
+    "stablescan.xyz": "Stable",
+}
+_ADDRESS_HOSTS = set(_EXPLORER_CHAINS) | {"www.oklink.com", "purrsec.com", "blockscout.com"}
+_OKLINK_CHAINS = {
+    "x-layer": "X Layer",
+    "xlayer": "X Layer",
+    "fantom": "Fantom",
+    "ethereum": "Ethereum",
+    "eth": "Ethereum",
+    "bsc": "BSC",
+    "arbitrum": "Arbitrum",
+    "polygon": "Polygon",
+    "optimism": "Optimism",
+    "base": "Base",
+    "avalanche": "Avalanche",
+}
+_OKLINK_LOCALES = {"en", "fr", "zh", "ko", "ja", "ru", "es", "pt", "de", "tr", "vi", "id"}
+_ADDRESS_PATH_RE = re.compile(r"/(?:address|token|account|contract|object|application)/([^/?#]+)")
 
 
 def utc_now() -> str:
@@ -38,16 +135,27 @@ def clean_text(value: Any) -> str | None:
     return text
 
 
+def all_urls(value: Any) -> list[str]:
+    """Return every http(s) URL inside ``value``, in order, without duplicates."""
+    if not isinstance(value, str):
+        return []
+    urls: list[str] = []
+    for match in _URL_RE.finditer(value):
+        url = match.group(0).rstrip(".,;")
+        if url and url not in urls:
+            urls.append(url)
+    return urls
+
+
 def first_url(value: Any) -> str | None:
     """Return the first http(s) URL inside ``value``.
 
     Several Immunefi documentation entries contain pasted Markdown links such as
     ``https://devs.spark.fi/](https://devs.spark.fi/``; the first match wins.
+    Use :func:`all_urls` when every link matters.
     """
-    if not isinstance(value, str):
-        return None
-    match = _URL_RE.search(value)
-    return match.group(0).rstrip(".,;") if match else None
+    urls = all_urls(value)
+    return urls[0] if urls else None
 
 
 def iso_date(value: Any) -> str | None:
@@ -126,17 +234,105 @@ def classify_url(url: str) -> str:
 
 def github_repo_from_url(url: str) -> tuple[str, str] | None:
     """Return ``(owner, repo)`` for any GitHub URL that points inside a repo."""
-    for pattern in (_GITHUB_REPO_RE, _GITHUB_PATH_RE):
+    for pattern in (_GITHUB_REPO_RE, _GITHUB_PATH_RE, _RAW_GITHUB_RE):
         match = pattern.match(url)
         if match:
             return match.group("owner"), match.group("repo")
     return None
 
 
+def _iter_strings(value: Any) -> Iterable[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for item in value.values():
+            yield from _iter_strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _iter_strings(item)
+
+
+def collect_github_urls(payload: Mapping[str, Any]) -> list[str]:
+    """Every GitHub URL anywhere in a program payload, deduplicated."""
+    urls: list[str] = []
+    seen: set[str] = set()
+    for text in _iter_strings(payload):
+        for url in all_urls(text):
+            host = urlparse(url).netloc.lower()
+            if host in {"github.com", "www.github.com"} or host.endswith("githubusercontent.com"):
+                if url not in seen:
+                    seen.add(url)
+                    urls.append(url)
+    return urls
+
+
+def github_repo_urls(urls: Iterable[str]) -> list[str]:
+    """Collapse GitHub file/commit/issue URLs to their repository roots."""
+    repos: list[str] = []
+    seen: set[str] = set()
+    for url in urls:
+        repo = github_repo_from_url(url)
+        if not repo:
+            continue
+        owner, name = repo
+        root = f"https://github.com/{owner}/{name}"
+        if root not in seen:
+            seen.add(root)
+            repos.append(root)
+    return repos
+
+
+def _chain_from_url(url: str) -> str | None:
+    host = urlparse(url).netloc.lower()
+    if host == "www.oklink.com":
+        segments = [part for part in urlparse(url).path.split("/") if part]
+        for segment in segments:
+            if segment.lower() in _OKLINK_LOCALES:
+                continue
+            return _OKLINK_CHAINS.get(segment.lower())
+        return None
+    if host == "blockscout.com" and "/xdai/" in url:
+        return "Gnosis"
+    return _EXPLORER_CHAINS.get(host)
+
+
+def _address_from_url(url: str) -> str | None:
+    parsed = urlparse(url)
+    if parsed.netloc.lower() not in _ADDRESS_HOSTS:
+        return None
+    match = _ADDRESS_PATH_RE.search(parsed.path) or _ADDRESS_PATH_RE.search(parsed.fragment)
+    if match:
+        return match.group(1)
+    # TON explorers put the address directly in the path.
+    if parsed.netloc.lower() in {"tonviewer.com", "tonscan.org"}:
+        segments = [part for part in parsed.path.split("/") if part]
+        if segments:
+            return segments[-1]
+    return None
+
+
+def _coalesce(*values: Any) -> Any:
+    """Return the first value that is not ``None``.
+
+    ``dict.get(key, default)`` does not fall back when the key exists with a
+    ``None`` value, which is exactly what Immunefi's payloads do for unset fields.
+    """
+    for value in values:
+        if value is not None:
+            return value
+    return None
+
+
 def _normalize_asset(asset: Mapping[str, Any]) -> dict[str, Any]:
+    raw_url = asset.get("url")
+    urls = all_urls(raw_url) or ([raw_url] if isinstance(raw_url, str) and raw_url else [])
+    url = urls[0] if urls else None
     return {
         "type": asset.get("type"),
-        "url": first_url(asset.get("url")) or asset.get("url"),
+        "url": url,
+        "urls": urls,
+        "address": _address_from_url(url) if url else None,
+        "chain": _chain_from_url(url) if url else None,
         "description": clean_text(asset.get("description")),
         "added_at": iso_date(asset.get("addedAt")),
         "is_safe_harbor": bool(asset.get("isSafeHarbor")),
@@ -171,17 +367,23 @@ def _normalize_impact(impact: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _normalize_audit(audit: Mapping[str, Any]) -> dict[str, Any]:
+    raw_url = audit.get("url")
+    urls = all_urls(raw_url) or ([raw_url] if isinstance(raw_url, str) and raw_url else [])
     return {
         "auditor": audit.get("auditor"),
         "date": iso_date(audit.get("date")),
-        "url": first_url(audit.get("url")) or audit.get("url"),
+        "url": urls[0] if urls else None,
+        "urls": urls,
     }
 
 
 def _normalize_reference(entry: Mapping[str, Any]) -> dict[str, Any]:
+    raw_url = entry.get("url")
+    urls = all_urls(raw_url) or ([raw_url] if isinstance(raw_url, str) and raw_url else [])
     return {
         "title": clean_text(entry.get("title")),
-        "url": first_url(entry.get("url")) or entry.get("url"),
+        "url": urls[0] if urls else None,
+        "urls": urls,
         "description": clean_text(entry.get("description")),
     }
 
@@ -218,27 +420,35 @@ def collect_document_links(record: Mapping[str, Any]) -> list[dict[str, str]]:
     candidates: list[dict[str, str]] = []
 
     def add(url: Any, title: Any, category: str) -> None:
-        resolved = first_url(url)
-        if not resolved:
-            return
-        candidates.append(
-            {"url": resolved, "title": clean_text(title) or resolved, "category": category}
-        )
+        values = url if isinstance(url, (list, tuple)) else [url]
+        for value in values:
+            resolved_urls = all_urls(value)
+            if not resolved_urls and isinstance(value, str) and value.startswith("http"):
+                resolved_urls = [value]
+            for resolved in resolved_urls:
+                candidates.append(
+                    {
+                        "url": resolved,
+                        "title": clean_text(title) or resolved,
+                        "category": category,
+                    }
+                )
 
     for entry in record.get("documentation") or []:
-        add(entry.get("url"), entry.get("title"), "documentation")
+        add(entry.get("urls") or entry.get("url"), entry.get("title"), "documentation")
     for entry in record.get("codebases") or []:
-        add(entry.get("url"), entry.get("title"), "codebase")
+        add(entry.get("urls") or entry.get("url"), entry.get("title"), "codebase")
     links = record.get("links") or {}
     add(links.get("website"), "Project website", "website")
     add(links.get("github"), "Project GitHub", "codebase")
+    add(record.get("github_repos") or links.get("github_repos"), "Project GitHub repository", "codebase")
     add(links.get("findings"), "Published findings", "findings")
     for audit in record.get("audits") or []:
-        add(audit.get("url"), f"Audit by {audit.get('auditor') or 'unknown'}", "audit")
+        add(audit.get("urls") or audit.get("url"), f"Audit by {audit.get('auditor') or 'unknown'}", "audit")
     for asset in record.get("assets") or []:
-        url = asset.get("url") or ""
-        if classify_url(url) in {"repo", "github_file"}:
-            add(url, asset.get("description") or "Asset repository", "asset_repo")
+        for url in asset.get("urls") or [asset.get("url") or ""]:
+            if classify_url(url) in {"repo", "github_file"}:
+                add(url, asset.get("description") or "Asset repository", "asset_repo")
 
     deduped: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -270,6 +480,12 @@ def normalize_program(
         key = asset.get("type") or "unknown"
         assets_by_type[key] = assets_by_type.get(key, 0) + 1
 
+    github_urls = collect_github_urls(payload)
+    github_repos = github_repo_urls(github_urls)
+
+    ecosystems = list(tags.get("ecosystem") or [])
+    chains = ecosystems or dedupe(asset.get("chain") or "" for asset in assets)
+
     documentation = _dedupe_dicts(
         [_normalize_reference(item) for item in payload.get("programDocumentations") or []], "url"
     )
@@ -278,7 +494,10 @@ def normalize_program(
     )
     audits = _dedupe_dicts([_normalize_audit(item) for item in payload.get("audits") or []], "url")
 
-    paused_at = payload.get("pausedAt") or summary.get("pausedAt")
+    paused_at = _coalesce(payload.get("pausedAt"), summary.get("pausedAt"))
+    paused_message = clean_text(_coalesce(payload.get("pausedMessage"), summary.get("pausedMessage")))
+    is_pay_to_submit = _coalesce(payload.get("isPayToSubmit"), summary.get("isPayToSubmit"))
+    free_submission = None if is_pay_to_submit is None else not bool(is_pay_to_submit)
     out_of_scope_parts = [
         clean_text(payload.get(key))
         for key in (
@@ -304,32 +523,54 @@ def normalize_program(
     )
 
     record: dict[str, Any] = {
-        "project": payload.get("project") or summary.get("project"),
+        "schema_version": config.SCHEMA_VERSION,
+        "project": _coalesce(payload.get("project"), summary.get("project")),
         "slug": slug,
         "url": f"https://immunefi.com/bug-bounty/{slug}/" if slug else None,
         "status": "paused" if paused_at else "active",
+        "paused": bool(paused_at),
         "paused_at": iso_date(paused_at),
-        "launch_date": iso_date(payload.get("launchDate") or summary.get("launchDate")),
-        "updated_date": iso_date(payload.get("updatedDate") or summary.get("updatedDate")),
+        "paused_message": paused_message,
+        "launch_date": iso_date(_coalesce(payload.get("launchDate"), summary.get("launchDate"))),
+        "updated_date": iso_date(_coalesce(payload.get("updatedDate"), summary.get("updatedDate"))),
         "end_date": iso_date(payload.get("endDate")),
-        "max_bounty": payload.get("maxBounty") or summary.get("maxBounty"),
-        "max_bounty_usd": payload.get("maxBounty") or summary.get("maxBounty"),
-        "kyc_required": bool(payload.get("kyc", summary.get("kyc"))),
-        "kyc_level": payload.get("kycLevel"),
-        "invite_only": bool(payload.get("inviteOnly", summary.get("inviteOnly"))),
-        "proof_of_concept_type": payload.get("proofOfConceptType"),
-        "primacy": payload.get("primacy"),
-        "network_type": payload.get("networkType"),
-        "immunefi_standard": bool(payload.get("immunefiStandard", summary.get("immunefiStandard"))),
-        "safe_harbor": bool(payload.get("isSafeHarborActive", summary.get("isSafeHarborActive"))),
-        "premium_triaging": bool(payload.get("premiumTriaging", summary.get("premiumTriaging"))),
-        "has_native_token": payload.get("hasNativeToken"),
-        "rewards_token": clean_text(payload.get("rewardsToken")),
-        "rewards_token_network": payload.get("rewardsTokenNetwork"),
-        "responsible_publication_category": payload.get("responsiblePublicationCategory"),
+        "max_bounty": _coalesce(payload.get("maxBounty"), summary.get("maxBounty")),
+        "max_bounty_usd": _coalesce(payload.get("maxBounty"), summary.get("maxBounty")),
+        "kyc_required": bool(_coalesce(payload.get("kyc"), summary.get("kyc"))),
+        "kyc_level": _coalesce(payload.get("kycLevel"), summary.get("kycLevel")),
+        "free_submission": free_submission,
+        "pay_to_submit": None if is_pay_to_submit is None else bool(is_pay_to_submit),
+        "pay_to_submit_fee_usdc": _coalesce(
+            payload.get("payToSubmitFeeUsdc"), summary.get("payToSubmitFeeUsdc")
+        ),
+        "invite_only": bool(_coalesce(payload.get("inviteOnly"), summary.get("inviteOnly"))),
+        "proof_of_concept_type": _coalesce(
+            payload.get("proofOfConceptType"), summary.get("proofOfConceptType")
+        ),
+        "primacy": _coalesce(payload.get("primacy"), summary.get("primacy")),
+        "network_type": _coalesce(payload.get("networkType"), summary.get("networkType")),
+        "immunefi_standard": bool(
+            _coalesce(payload.get("immunefiStandard"), summary.get("immunefiStandard"))
+        ),
+        "safe_harbor": bool(
+            _coalesce(payload.get("isSafeHarborActive"), summary.get("isSafeHarborActive"))
+        ),
+        "premium_triaging": bool(
+            _coalesce(payload.get("premiumTriaging"), summary.get("premiumTriaging"))
+        ),
+        "has_native_token": _coalesce(payload.get("hasNativeToken"), summary.get("hasNativeToken")),
+        "rewards_token": clean_text(_coalesce(payload.get("rewardsToken"), summary.get("rewardsToken"))),
+        "rewards_token_network": _coalesce(
+            payload.get("rewardsTokenNetwork"), summary.get("rewardsTokenNetwork")
+        ),
+        "responsible_publication_category": _coalesce(
+            payload.get("responsiblePublicationCategory"), summary.get("responsiblePublicationCategory")
+        ),
         "tags": tags,
         "languages": tags.get("language", []),
-        "ecosystems": tags.get("ecosystem", []),
+        "ecosystems": ecosystems,
+        "chains": chains,
+        "chain": chains[0] if len(chains) == 1 else None,
         "product_types": tags.get("productType", []),
         "program_types": tags.get("programType", []),
         "project_types": tags.get("projectType", []),
@@ -357,18 +598,24 @@ def normalize_program(
         "audits": audits,
         "codebases": codebases,
         "documentation": documentation,
+        "github_urls": github_urls,
+        "github_repos": github_repos,
         "links": {
             "website": first_url(payload.get("websiteUrl")),
-            "github": first_url(payload.get("githubUrl")),
+            "github": first_url(payload.get("githubUrl")) or (github_repos[0] if github_repos else None),
+            "github_urls": github_urls,
+            "github_repos": github_repos,
             "findings": first_url(payload.get("findingsUrl")),
-            "documentation": [item["url"] for item in documentation],
-            "codebases": [item["url"] for item in codebases],
-            "audits": [item['url'] for item in audits],
+            "findings_urls": all_urls(payload.get("findingsUrl")),
+            "documentation": dedupe(url for item in documentation for url in item["urls"]),
+            "codebases": dedupe(url for item in codebases for url in item["urls"]),
+            "audits": dedupe(url for item in audits for url in item["urls"]),
         },
-        "performance_metrics": payload.get("performanceMetrics")
-        or summary.get("performanceMetrics")
+        "performance_metrics": _coalesce(
+            payload.get("performanceMetrics"), summary.get("performanceMetrics")
+        )
         or {},
-        "logo": payload.get("logo") or summary.get("logo"),
+        "logo": _coalesce(payload.get("logo"), summary.get("logo")),
         "scraped_at": scraped_at or utc_now(),
         "source_url": f"https://immunefi.com/bug-bounty/{slug}/scope/" if slug else None,
     }

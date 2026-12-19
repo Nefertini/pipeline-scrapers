@@ -1,0 +1,196 @@
+63:Tca4,Sei is the fastest Layer 1 blockchain, designed to scale with the industry.
+
+For more information about Sei Foundation, please visit [https://www.sei.io/.](https://www.sei.io/)
+
+Sei Foundation provides rewards in SEI, or USDT/C at the foundation's discretion. This is denominated in USD. For more details about the payment process, please view the Rewards by Threat Level section further below.  
+
+Sei Foundation has a Know Your Customer (KYC) requirement for bug bounty payouts. 
+
+Please refer to the following for KYC requirements:
+- Full Name
+- Date of birth
+- Proof of address (either a redacted bank statement with address or a recent utility bill)
+- Copy of passport or other government issued ID
+
+
+__Primacy of Impact vs Primacy of Rules__
+
+If an impact is covered within the Primacy of Impact, it means that even if the impacted asset is not in-scope but is owned by the project, then it would be considered as in-scope of the bug bounty program. When submitting a report, just select the Primacy of Impact asset placeholder. If the team behind this project has multiple projects, those other projects are not covered under the Primacy of Impact of this program. Instead, check if those other projects have a bug bounty program on Immunefi.
+
+Testnet and mock files are not covered under the Primacy of Impact.
+
+All other impacts are considered under the Primacy of Rules, which means that they are bound by the terms of the bug bounty program.
+
+Sei Foundation adheres to the Primacy of Impact for the following severity levels:
+- Blockchain/DLT: Critical
+- Blockchain/DLT: High
+
+If a category’s severity level is covered within the Primacy of Impact, it means that even if the impacted asset is not in-scope but is owned by the project, then it would be considered as in-scope of the bug bounty program as long as it involves an impact under that respective severity level. When submitting a report, just select the Primacy of Impact asset placeholder. If the team behind this project has multiple projects, those other projects are not covered under the Primacy of Impact of this program. Instead, check if those other projects have a bug bounty program on Immunefi.
+
+Testnet and mock files are not covered under the Primacy of Impact. 
+
+All other severity levels not listed here are considered under the Primacy of Rules, which means that they are bound by the terms of the bug bounty program.
+
+__Known Issue Assurance__
+
+Sei Foundation commits to providing Known Issue Assurance to bug submissions through their program. This means that Sei Foundation will either disclose known issues publicly or at the very least privately via a self-reported bug submission in order to allow for a more objective and streamlined mediation process to prove that an issue is known. Otherwise, assuming the bug report itself is valid, it would result in the bug report being considered in-scope and due 100% of the reward with respect to the bug bounty program terms. 
+
+__Immunefi Standard Badge__
+
+Sei Foundation has satisfied the requirements for the [Immunefi Standard Badge,](https://immunefisupport.zendesk.com/hc/en-us/articles/6427157117713-The-Immunefi-Standard-Badge-) which is given to projects that adhere to our best practices.64:T1226,Rewards are distributed according to the impact the vulnerability could otherwise cause based on the Impacts in Scope table further below.
+
+__Reward Calculation for Critical Level Reports__
+
+For Critical Blockchain/DLT vulnerabilities, rewards are determined based on the ratio between the total funds at risk—including all affected projects built on the Sei blockchain—and the Sei market capitalization, calculated as the average market cap reported by CoinMarketCap and CoinGecko at the time the report is submitted.
+
+A minimum reward of **USD $50,000** is guaranteed for all valid Critical reports in order to incentivize timely and responsible disclosure.
+
+This ratio is referred to as the **risk ratio**, defined as:
+
+Risk Ratio = Funds at Risk / Sei Market Capitalization
+
+Rewards scale linearly from a 0:1 to a 1:1 risk ratio, where a 1:1 ratio corresponds to a maximum reward of **USD $500,000**.  
+If the funds at risk exceed the market capitalization, the reward remains capped at **USD $500,000**.
+
+__Public Disclosure of Known Issues__
+
+Bug reports covering previously-discovered bugs acknowledged below are not eligible for any reward through the bug bounty program.
+- Project operation risk in tokenfactory module
+
+__Previous Audits__
+
+Sei Foundation has provided these completed audit review reports for reference. Any unfixed vulnerability mentioned in these reports are not eligible for a reward.
+- [https://github.com/oak-security/audit-reports/blob/master/Sei/2023-05-15%20Audit%20Report%20-%20Sei%20Cosmos%20v1.0.pdf](https://github.com/oak-security/audit-reports/blob/master/Sei/2023-05-15%20Audit%20Report%20-%20Sei%20Cosmos%20v1.0.pdf)
+- [https://github.com/oak-security/audit-reports/blob/master/Sei/2023-05-15%20Audit%20Report%20-%20Sei%20Tendermint%20v1.0.pdf](https://github.com/oak-security/audit-reports/blob/master/Sei/2023-05-15%20Audit%20Report%20-%20Sei%20Tendermint%20v1.0.pdf)
+- [https://github.com/oak-security/audit-reports/blob/master/Sei/2023-05-19%20Audit%20Report%20-%20Sei%20Chain%20and%20CosmWasm%20v1.0.pdf](https://github.com/oak-security/audit-reports/blob/master/Sei/2023-05-19%20Audit%20Report%20-%20Sei%20Chain%20and%20CosmWasm%20v1.0.pdf)
+
+
+__Proof of Concept (PoC) Requirements__
+
+A PoC is required for the following severity levels:
+- Blockchain/DLT: Critical
+- Blockchain/DLT: High
+- Blockchain/DLT: Medium
+- Blockchain/DLT: Low
+
+All PoCs submitted must comply with the Immunefi-wide [PoC Guidelines and Rules.](https://immunefisupport.zendesk.com/hc/en-us/articles/9946217628561-Proof-of-Concept-PoC-Guidelines-and-Rules) Bug report submissions without a PoC when a PoC is required will not be provided with a reward.
+
+For Medium, High and Critical reports, we ask that whitehats provide a PoC using a local 4-node cluster. You can follow these steps to provide this PoC:
+
+1. Spin up the local testnet with `make docker-cluster-start`
+2. Connect to node0 with `docker exec -it sei-node-0 /bin/bash`
+3. Carry out attack
+
+PoCs for the direct network access RPC crash impact must target the EVM JSON-RPC endpoints. PoCs that crash a node via direct requests to the CometBFT/Tendermint RPC, gRPC, gRPC-Web, or REST/LCD endpoints are **out of scope**.
+
+Note that any PoC submitted against testnet **must not** enable any Giga functionality other than the Giga executor. In particular, a PoC **must not**:
+- Set any `GIGA_*` flag to `true`, other than the flags that enable the Giga executor (`[giga_executor]`)
+- Explicitly enable any configuration under sections prefixed with `giga`, other than the `[giga_executor]` section
+
+The Giga executor is enabled by default and is in scope. PoCs that rely on out-of-scope Giga functionality — for example, Autobahn consensus, Giga storage other than FlatKV, Giga-only FlatKV functionality such as BUD hashes and proofs, or the EVMone execution backend — will be considered **out of scope** and will not be eligible for a bounty. See [scope](https://immunefi.com/bug-bounty/sei/scope/#top) for further information.
+
+
+__Reward Payment Terms__
+
+Rewards are denominated in USD and paid by the Sei Foundation team.
+
+Payouts are made in **SEI** or **USDT/C**, at the Foundation’s discretion. For additional details on payout mechanics and reward amounts, please refer to the **Rewards by Threat Level** section below.
+
+__Malicious Proposer Rule__ 
+
+If an attack requires the attacker to be a block proposer (or equivalent privileged validator role), its severity is reduced by one level (e.g. Critical → High, Low → Informational/Out of Scope). 
+
+**Note, direct loss of funds of USD $5,000 or more remains Critical regardless of attacker role.**65:T1c3e,__Giga-Related Functionality__
+
+With the exception of the **Giga executor** and **FlatKV**, all functionality related to **Giga** is currently **out of scope** for this bug bounty program.
+
+**The Giga executor is in scope.** The Giga executor is **enabled by default**. The following are in scope:
+
+- The `giga/executor` Go package (and its subpackages)
+- The `[giga_executor]` configuration section, including both the `enabled` and `occ_enabled` options
+
+The following are **out of scope** even though they relate to the Giga executor, and are **not eligible for rewards**:
+
+- **EVMone**: any functionality related to the evmone-based execution backend, including the `evmone` VM integration and any code paths specific to it. EVMone is not used in production and has not been extensively tested.
+- **Transaction result differences (including `LastResultsHash` divergence) between the Giga and V2 executors**: the two execution implementations are not guaranteed to produce identical transaction results or an identical `LastResultsHash`. This is a known difference.
+- **Block delay impacts that rely on the current fallback from Giga to V2 execution**: the current fallback from Giga to V2 execution can increase EVM transaction execution time, and block delay impacts that depend on this fallback are not in scope.
+
+**All other Giga functionality is out of scope.** Every Giga feature other than the executor and FlatKV remains **disabled by default** in all supported environments. Specifically, the following are excluded from scope:
+
+- The **Autobahn** multi-proposer consensus protocol
+- **Giga storage**, other than **FlatKV**, which is in scope (see the Giga-only FlatKV exclusion below)
+- Any code paths that require setting a `GIGA_*` configuration flag to `true`, other than enabling the Giga executor
+- Any configuration options under `giga`-prefixed sections other than `[giga_executor]`
+- Any code contained within `giga` packages other than `giga/executor`
+
+As a result:
+- Vulnerabilities that are only exploitable when Giga functionality other than the executor and FlatKV is enabled
+- Vulnerabilities that exist exclusively within `giga` packages other than `giga/executor`
+- Vulnerabilities reachable solely through execution paths gated by non-executor Giga configuration
+
+are **not eligible for rewards** under this bug bounty program.
+
+---
+
+__Excluded Giga-Only FlatKV Functionality__
+
+**FlatKV is in scope** as the EVM state store of a default seid node. Some FlatKV code, however, exists only to serve Giga functionality that is out of scope and is not live on mainnet. It is not isolated into `giga` packages and can share code paths with the in-scope FlatKV store.
+
+Specifically, the following are excluded from scope and are **not eligible for rewards**:
+
+- **BUD (Block Update Digest) hashes, BUD proofs and BUD state proofs**, including the `giga/apphash` packages and the hash the StateWAL reports to the Giga app hash builder. That hash is currently a placeholder, not a BUD hash.
+- The **Giga storage manager** (`sei-db/bootstrap`) and the FlatKV, StateWAL and app hash wiring it sets up for Autobahn and the EVM-only application
+- The lack of **state proofs for FlatKV-backed stores**: queries with `prove=true` against a FlatKV-backed store (such as `evm`) return an error until BUD proofs are implemented. This is a known limitation.
+- Vulnerabilities that are only exploitable with Autobahn or Giga storage enabled, even when the affected code is in a FlatKV package.
+
+---
+
+__Excluded StateSync Peer Functionality__
+
+Any functionality related to **StateSync Peers** is currently **out of scope** for this bug bounty program.
+
+A StateSync Peer is a trusted node that provides state synchronization data to other nodes during initial sync. These are nodes explicitly configured as RPC servers and persistent peers for the purpose of state sync. They serve trust height, trust hash, and block/state data that the syncing node consumes directly.
+
+Specifically, the following are excluded from scope:
+
+- Any vulnerabilities that require a **malicious or compromised StateSync Peer** to be exploited
+- Any attack vectors that depend on a StateSync Peer returning **tampered block data, trust hashes, or state snapshots**
+- Any vulnerabilities that rely on **poisoning the persistent peers list** with attacker-controlled node IDs obtained through compromised StateSync Peer RPC responses
+- Any vulnerabilities related to **P2P-mode state sync**, where any connected P2P peer can serve as a state provider. P2P-mode state sync is **disabled by default** and is not used in Sei's supported state sync workflow
+
+StateSync Peers are considered trusted infrastructure within the Sei network's threat model. As a result:
+- Vulnerabilities that assume a StateSync Peer is acting maliciously or has been compromised
+- Vulnerabilities that are only exploitable by controlling or impersonating a StateSync Peer endpoint
+- Vulnerabilities reachable solely through tampered RPC responses from a trusted StateSync Peer
+- Vulnerabilities that exist exclusively within P2P-mode state sync code paths
+
+are **not eligible for rewards** under this bug bounty program.
+
+---
+
+__Excluded Non-EVM RPC Endpoints__
+
+Of the RPC/API endpoints a node exposes, only the **EVM JSON-RPC** endpoints (HTTP and WebSocket) are in scope for direct-access attacks.
+
+Specifically, the following are excluded from scope and are **not eligible for rewards**:
+
+- Crashes, halts, or resource exhaustion (CPU, memory, file descriptors, goroutines, disk) of a node caused by sending requests directly to the **CometBFT/Tendermint RPC** endpoint (HTTP and WebSocket, port `26657` by default)
+- The same impacts caused by sending requests directly to the Cosmos **REST/LCD API** (`1317`) endpoint
+- The same impacts caused by sending requests directly to the Cosmos **gRPC** (`9090`) or **gRPC-Web** (`9091`) endpoints, on any node that still serves them. These servers are being removed from `seid` ([sei-chain#4570](https://github.com/sei-protocol/sei-chain/pull/4570))
+- The same impacts caused through any other node RPC/API endpoint other than EVM JSON-RPC
+
+This exclusion covers only availability impacts reached by connecting to these endpoints. It does not exclude:
+
+- Crashes caused by malicious blocks, transactions, or messages propagated through the network, which remain in scope under the impacts that assume no direct network access
+- CometBFT/Tendermint consensus, mempool, and P2P code
+- Loss or freezing of funds, or any other in-scope impact, regardless of which endpoint the transaction or request was submitted through
+
+Reports whose impact is a node crash or resource exhaustion via direct requests to these endpoints are **not eligible for rewards**.
+
+---
+
+__Excluded Governance-Dependent Issues__
+
+Issues which require a **governance proposal to pass** are **out of scope** for this bug bounty program and are **not eligible for rewards**. This includes vulnerabilities that are only exploitable after a parameter change, software upgrade, or any other proposal has been approved through on-chain governance.
+
+Vulnerabilities that allow a proposal to pass, or to take effect, without the required votes remain in scope.c:["$","$L5f",null,{"bounty":{"contentfulId":"57JufLmAOWJ1B4bKjX5ZWa","slug":"sei","project":"Sei","url":"/bug-bounty/sei/information/","maxBounty":500000,"logo":"https://qn5bmgziiocgawpp.public.blob.vercel-storage.com/1lOFdVmQG8KNmJhGtr8lhs.png","launchDate":"2023-11-30T09:00:00.000Z","endDate":null,"updatedDate":"2026-11-24T13:07:07.777Z","pausedAt":null,"pausedMessage":null,"kyc":true,"kycLevel":null,"audits":[],"assets":[{"id":"38S6MzIEUiJwmWA9Ul7Lfv","url":"https://github.com/sei-protocol/sei-js","type":"blockchain_dlt","addedAt":"2026-01-14T17:14:18.070Z","revision":0,"description":null,"isSafeHarbor":false,"isPrimacyOfImpact":false,"fund":null,"info":null},{"id":"1uIkdc4TQaQ0dOsfsGPAYp","url":"https://github.com/sei-protocol/go-ethereum","type":"blockchain_dlt","addedAt":"2024-05-31T13:43:01.926Z","revision":0,"description":null,"isSafeHarbor":false,"isPrimacyOfImpact":false,"fund":null,"info":null},{"id":"YnqcLKug1avYOe95M4ZhL","url":"https://github.com/sei-protocol/sei-chain","type":"blockchain_dlt","addedAt":"2023-11-13T14:58:33.805Z","revision":0,"description":"Sei Chain","isSafeHarbor":false,"isPrimacyOfImpact":false,"fund":null,"info":null},{"id":"98765","url":"https://immunefi.com/","type":"blockchain_dlt","addedAt":"2026-02-06T15:58:36.804Z","revision":0,"description":"Primacy of Impact","isSafeHarbor":false,"isPrimacyOfImpact":true,"fund":null,"info":null}],"impacts":[{"id":6006,"type":"blockchain_dlt","severity":"low","title":"Manipulation of transaction fee calculation resulting in fees outside protocol-defined bounds"},{"id":6007,"type":"blockchain_dlt","severity":"low","title":"Causing network processing nodes to include or order mempool transactions outside of protocol-defined selection and priority rules"},{"id":6009,"type":"blockchain_dlt","severity":"medium","title":"Malicious proposer block freeze: delay of ≥10 minutes caused by a single proposer beyond simply skipping their own proposal slot(s)"},{"id":6010,"type":"blockchain_dlt","severity":"medium","title":"Bug in layer 0/1/2 network code that causes deterministic unintended smart contract execution, with no funds directly at risk"},{"id":6013,"type":"blockchain_dlt","severity":"high","title":"Crash or halt of ≥1/3 of validators (assuming no direct network access to validator nodes), resulting in loss of network liveness"},{"id":6014,"type":"blockchain_dlt","severity":"high","title":"Unintended permanent chain split requiring hard fork to resolve (network partition with no automatic recovery)"},{"id":6015,"type":"blockchain_dlt","severity":"high","title":"Crash of RPC nodes running default configuration without assuming direct network access (e.g. via malicious block/transaction payloads propagated through the network)"},{"id":6416,"type":"blockchain_dlt","severity":"low","title":"Crash or halt of <10% of validators (assuming no direct network access to validator nodes) via crafted (non-brute-force) messages, where the network retains liveness"},{"id":6417,"type":"blockchain_dlt","severity":"medium","title":"Crash or halt of ≥10% but <1/3 of validators (assuming no direct network access to validator nodes) via crafted (non-brute-force) messages, where the network retains liveness"},{"id":6418,"type":"blockchain_dlt","severity":"medium","title":"Crash of RPC nodes running default configuration via direct unauthenticated network access to the EVM JSON-RPC endpoints (HTTP and WebSocket)"},{"id":6114,"type":"blockchain_dlt","severity":"medium","title":"Block production delay exceeding 2.5 seconds on realistic validator hardware, caused by crafted transactions or messages (excluding malicious proposers)"},{"id":6116,"type":"blockchain_dlt","severity":"medium","title":"Permanent freezing of funds of less than USD $5,000 with no on-chain remediation path, excluding general network unavailability (fix requires hard fork)"},{"id":6117,"type":"blockchain_dlt","severity":"medium","title":"Direct loss of funds of less than USD $5,000 (including but not limited to unauthorized transfers, token minting, or token burning)"},{"id":6118,"type":"blockchain_dlt","severity":"critical","title":"Permanent freezing of funds of USD $5,000 or more with no on-chain remediation path, excluding general network unavailability (fix requires hard fork)"},{"id":6119,"type":"blockchain_dlt","severity":"critical","title":"Direct loss of funds of USD $5,000 or more (including but not limited to unauthorized transfers, token minting, or token burning)"}],"programImpacts":[{"id":6006,"severity":"low","assetType":"blockchain_dlt","description":"Manipulation of transaction fee calculation resulting in fees outside protocol-defined bounds","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6007,"severity":"low","assetType":"blockchain_dlt","description":"Causing network processing nodes to include or order mempool transactions outside of protocol-defined selection and priority rules","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6009,"severity":"medium","assetType":"blockchain_dlt","description":"Malicious proposer block freeze: delay of ≥10 minutes caused by a single proposer beyond simply skipping their own proposal slot(s)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6010,"severity":"medium","assetType":"blockchain_dlt","description":"Bug in layer 0/1/2 network code that causes deterministic unintended smart contract execution, with no funds directly at risk","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6013,"severity":"high","assetType":"blockchain_dlt","description":"Crash or halt of ≥1/3 of validators (assuming no direct network access to validator nodes), resulting in loss of network liveness","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6014,"severity":"high","assetType":"blockchain_dlt","description":"Unintended permanent chain split requiring hard fork to resolve (network partition with no automatic recovery)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6015,"severity":"high","assetType":"blockchain_dlt","description":"Crash of RPC nodes running default configuration without assuming direct network access (e.g. via malicious block/transaction payloads propagated through the network)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6416,"severity":"low","assetType":"blockchain_dlt","description":"Crash or halt of <10% of validators (assuming no direct network access to validator nodes) via crafted (non-brute-force) messages, where the network retains liveness","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6417,"severity":"medium","assetType":"blockchain_dlt","description":"Crash or halt of ≥10% but <1/3 of validators (assuming no direct network access to validator nodes) via crafted (non-brute-force) messages, where the network retains liveness","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6418,"severity":"medium","assetType":"blockchain_dlt","description":"Crash of RPC nodes running default configuration via direct unauthenticated network access to the EVM JSON-RPC endpoints (HTTP and WebSocket)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6114,"severity":"medium","assetType":"blockchain_dlt","description":"Block production delay exceeding 2.5 seconds on realistic validator hardware, caused by crafted transactions or messages (excluding malicious proposers)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6116,"severity":"medium","assetType":"blockchain_dlt","description":"Permanent freezing of funds of less than USD $5,000 with no on-chain remediation path, excluding general network unavailability (fix requires hard fork)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6117,"severity":"medium","assetType":"blockchain_dlt","description":"Direct loss of funds of less than USD $5,000 (including but not limited to unauthorized transfers, token minting, or token burning)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6118,"severity":"critical","assetType":"blockchain_dlt","description":"Permanent freezing of funds of USD $5,000 or more with no on-chain remediation path, excluding general network unavailability (fix requires hard fork)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false},{"id":6119,"severity":"critical","assetType":"blockchain_dlt","description":"Direct loss of funds of USD $5,000 or more (including but not limited to unauthorized transfers, token minting, or token burning)","isPredefined":false,"discretionaryRewardAmount":null,"isEligibleForRewardByImpact":false}],"programRewards":[{"id":53318,"primacy":null,"severity":"critical","assetType":"blockchain_dlt","maxReward":500000,"minReward":50000,"rewardModel":"range","rewardCalculationPercentage":0},{"id":53319,"primacy":null,"severity":"high","assetType":"blockchain_dlt","fixedReward":25000,"rewardModel":"fixed"},{"id":53320,"primacy":"primacy_of_rules","severity":"medium","assetType":"blockchain_dlt","fixedReward":5000,"rewardModel":"fixed"},{"id":53321,"primacy":"primacy_of_rules","severity":"low","assetType":"blockchain_dlt","fixedReward":1000,"rewardModel":"fixed"}],"websiteUrl":null,"githubUrl":null,"description":"Sei is the fastest Layer 1 blockchain, designed to scale with the industry. Pushing the boundaries of blockchain technology through open source development, Sei stands to unlock a brand new design space for consumer facing applications.","prohibitedActivites":"- Any testing on mainnet or public testnet deployed code; all testing should be done on local-forks of either public testnet or mainnet\n- Any testing with pricing oracles or third-party smart contracts\n- Attempting phishing or other social engineering attacks against our employees and/or customers\n- Any testing with third-party systems and applications (e.g. browser extensions) as well as websites (e.g. SSO providers, advertising networks)\n- Any denial of service attacks that are executed against project assets\n- Automated testing of services that generates significant amounts of traffic\n- Public disclosure of an unpatched vulnerability in an embargoed bounty\n- [Any other actions prohibited by the Immunefi Rules](https://immunefi.com/rules/)","feasibilityLimitations":"$60","responsiblePublicationCategory":"category_3","defaultOutOfScopeBlockchain":"- Incorrect data supplied by third party oracles\n  - Not to exclude oracle manipulation/flash loan attacks\n- Impacts requiring basic economic and governance attacks (e.g. 51% attack)\n- Lack of liquidity impacts\n- Impacts from Sybil attacks\n- Impacts involving centralization risks","defaultOutOfScopeSmartContract":null,"defaultOutOfScopeGeneral":"- Impacts requiring attacks that the reporter has already exploited themselves, leading to damage\n- Impacts caused by attacks requiring access to leaked keys/credentials\n- Impacts caused by attacks requiring access to privileged addresses (including, but not limited to: governance and strategist contracts) without additional modifications to the privileges attributed\n- Impacts relying on attacks involving the depegging of an external stablecoin where the attacker does not directly cause the depegging due to a bug in code\n- Mentions of secrets, access tokens, API keys, private keys, etc. in Github will be considered out of scope without proof that they are in-use in production\n- Best practice recommendations\n- Feature requests\n- Impacts on test files and configuration files unless stated otherwise in the bug bounty program\n- Impacts requiring phishing or other social engineering attacks against project's employees and/or customers","defaultOutOfScopeWebAndApplications":"$61","defaultProhibitedActivities":null,"defaultFeasibilityLimitations":"$62","customOutOfScopeInformation":null,"customProhibitedActivities":[],"eligibilityCriteria":["no_ofac_sdn","no_official_contributor","no_employee","no_auditor"],"eligibilityCriteriaAdditionalInformation":null,"programCodebases":[{"id":21,"url":"https://github.com/sei-protocol","title":"Sei Codebase","description":"Github Codebase"}],"programDocumentations":[{"id":421,"url":"https://docs.sei.io/","title":"Sei Documentaion","description":"Sei Documentation"},{"id":422,"url":"https://github.com/sei-protocol/sei-chain/blob/main/whitepaper/Sei_Whitepaper.pdf","title":"Sei Whitepaper","description":"Sei Whitepaper"}],"programOverview":"$63","prioritizedVulnerabilities":"_blank_","rewardsBody":"$64","outOfScopeAndRules":".","assetsBodyV2":"All code of Sei Foundation can be found at https://github.com/sei-protocol. Documentation for the assets provided in the table can be found at [https://github.com/sei-protocol/sei-chain/blob/main/whitepaper/Sei_Whitepaper.pdf](https://github.com/sei-protocol/sei-chain/blob/main/whitepaper/Sei_Whitepaper.pdf)","impactsBody":"$65","inviteOnly":false,"hideAssetsInScope":null,"features":["Managed Triage: Signal Booster","Arbitration","Subscription Plan: Elite","Pay to Mediate","Payout Flow"],"isPayToSubmit":false,"payToSubmitFeeUsdc":null,"isArbitration":true,"immunefiStandard":true,"premiumTriaging":true,"isSafeHarborActive":false,"rewardsToken":"SEI","rewardsTokenNetwork":"Sei","tags":{"language":["Go","Rust"],"ecosystem":["Sei"],"productType":["Bridge","L1","Staking"],"programType":["Blockchain/DLT"],"projectType":["Blockchain"],"general":["Triaged by Immunefi","Immunefi Standard","KYC Required","Arbitration","PoC Required","Primacy of Impact"],"featured":["Launched Recently"]},"technologies":[],"legacy":{"web_rewards":[{"level":"Critical","payout":"USD $25,000 to USD $100,000"},{"level":"High","payout":"USD $25,000"},{"level":"Medium","payout":"USD $5,000"},{"level":"Low","payout":"USD $1,000"}],"technologies":[],"blockchain_rewards":[{"level":"Critical","payout":"USD $50,000 to USD $500,000"},{"level":"High","payout":"USD $25,000"},{"level":"Medium","payout":"USD $5,000"},{"level":"Low","payout":"USD $1,000"}],"smartcontract_rewards":[]},"knownIssues":[{"description":"Dupe of 84763","link":"https://bugs.immunefi.com/magnus/826/projects/337/reports/84763","lastUpdatedAt":"2026-12-07T17:21:32.578Z","relatedImpactInScope":"blockchain_dlt"}],"primacy":"primacy_of_impact","findingsUrl":null,"proofOfConceptType":"required","networkType":"mainnet","hasNativeToken":true,"attackTimeInterval":null,"reductionPercentage":null,"formatVersion":null,"rewards":[{"id":53318,"primacy":null,"severity":"critical","assetType":"blockchain_dlt","maxReward":500000,"minReward":50000,"rewardModel":"range","rewardCalculationPercentage":0},{"id":53319,"primacy":null,"severity":"high","assetType":"blockchain_dlt","fixedReward":25000,"rewardModel":"fixed"},{"id":53320,"primacy":"primacy_of_rules","severity":"medium","assetType":"blockchain_dlt","fixedReward":5000,"rewardModel":"fixed"},{"id":53321,"primacy":"primacy_of_rules","severity":"low","assetType":"blockchain_dlt","fixedReward":1000,"rewardModel":"fixed"}],"newProgramRewardsEnabled":true},"project":{"features":["Managed Triage: Signal Booster","Arbitration","Subscription Plan: Elite","Pay to Mediate","Payout Flow"],"premiumTriaging":true,"isSafeHarborActive":false,"isPremiumProgram":false,"blockedWhitehatLevels":[],"blockedWhitehatLevelFeeUsdc":100,"performanceMetrics":{}}}]

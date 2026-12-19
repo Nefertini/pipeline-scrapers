@@ -26,6 +26,9 @@ _ROW_START = re.compile(r"\n?([0-9a-f]{1,4}):(T[0-9a-f]+,|[\[{\"0-9tfn-])")
 _TEXT_HEADER = re.compile(r"T([0-9a-f]+),")
 _REF = re.compile(r"^\$([0-9a-f]+)$")
 
+# Longest possible row header: 4 hex id chars + ':' + 'T' + 4 hex length chars + ','.
+_MAX_ROW_HEADER = 16
+
 
 def collect_flight_payload(html: str) -> str:
     """Concatenate every flight chunk embedded in an HTML document."""
@@ -86,14 +89,19 @@ def _text_row_end(payload: str, start: int, length: int, _depth: int = 0) -> int
     probe = start + length
     if probe >= len(payload):
         return len(payload)
-    if _ROW_START.match(payload, probe) and _valid_row(payload, probe, _depth):
-        return probe
-    for match in reversed(list(_ROW_START.finditer(payload, start, probe + 1))):
+    # A row header that begins at or just before ``probe`` may extend past it,
+    # so the search window has to include the whole header. Searching only up
+    # to ``probe`` silently misses headers whose declared text length overshoots
+    # by a few characters, which then swallows the following rows.
+    limit = min(len(payload), probe + _MAX_ROW_HEADER)
+    candidates = [m.start() for m in _ROW_START.finditer(payload, start, limit) if m.start() <= probe]
+    for candidate in reversed(candidates):
+        if _valid_row(payload, candidate, _depth):
+            return candidate
+    # The declared length undershot: find the next row start that really parses.
+    for match in _ROW_START.finditer(payload, probe):
         if _valid_row(payload, match.start(), _depth):
             return match.start()
-    match = _ROW_START.search(payload, probe)
-    if match:
-        return match.start()
     return probe
 
 
@@ -186,21 +194,51 @@ def extract_rows(html: str) -> dict[str, Any]:
 def extract_bounty_index(html: str) -> list[dict[str, Any]]:
     """Extract the bounty summary list from the ``/bug-bounty/`` page."""
     rows = extract_rows(html)
+    best: list[dict[str, Any]] = []
     for row in rows.values():
         for candidate in iter_objects(row):
             bounties = candidate.get("bounties")
-            if isinstance(bounties, list) and bounties:
-                return [resolve(item, rows) for item in bounties]
+            if isinstance(bounties, list) and len(bounties) > len(best):
+                best = [resolve(item, rows) for item in bounties]
+    if best:
+        return best
     raise ValueError("No bounty list found in page payload")
+
+
+def _program_candidate_score(candidate: dict[str, Any]) -> tuple[int, ...]:
+    return (
+        len(candidate.get("assets") or []),
+        len(candidate.get("rewards") or candidate.get("programRewards") or []),
+        len(candidate.get("programImpacts") or candidate.get("impacts") or []),
+        len(candidate.get("programCodebases") or []),
+        len(candidate.get("programOverview") or ""),
+        len(candidate.get("knownIssues") or ""),
+        len(candidate.get("outOfScopeAndRules") or ""),
+    )
 
 
 def extract_program(html: str) -> dict[str, Any] | None:
     """Extract the full program object from a program detail page."""
     rows = extract_rows(html)
+    best: dict[str, Any] | None = None
+    best_score: tuple[int, ...] | None = None
     for row in rows.values():
-        candidate = find_object(row, "contentfulId", "slug")
-        if candidate is not None and any(
-            key in candidate for key in ("assets", "programOverview", "rewards", "programImpacts")
-        ):
-            return resolve(candidate, rows)
-    return None
+        for candidate in iter_objects(row):
+            if "contentfulId" not in candidate or "slug" not in candidate:
+                continue
+            if not any(
+                key in candidate
+                for key in (
+                    "assets",
+                    "programOverview",
+                    "rewards",
+                    "programRewards",
+                    "programImpacts",
+                    "impacts",
+                )
+            ):
+                continue
+            score = _program_candidate_score(candidate)
+            if best_score is None or score > best_score:
+                best, best_score = candidate, score
+    return resolve(best, rows) if best is not None else None

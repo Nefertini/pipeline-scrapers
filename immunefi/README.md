@@ -112,6 +112,7 @@ python -m immunefi --include-paused --no-resume --save-dir data/immunefi
 | `--no-docs` | off | Skip documentation downloads |
 | `--include-paused` | off | Include paused programs |
 | `--no-resume` | off | Delete the checkpoint and start over |
+| `--resume-max-age-hours H` | `24` | Ignore checkpoint rows older than H hours |
 | `--min-interval S` | `0.7` | Minimum seconds between requests to one host |
 | `--timeout S`, `--retries N` | `30`, `4` | HTTP behaviour |
 | `--include-raw` | off | Keep the raw Immunefi payload in each record |
@@ -128,26 +129,30 @@ with ImmunefiScraper(min_interval=0.7, max_retries=4) as scraper:
     records = scraper.scrape(limit=10, save_dir="data/immunefi", fetch_docs=False)
 ```
 
-`get_all_data(limit=None, save_dir=None, export_format="parquet", **options)` is the convenience wrapper. Options: `include_paused`, `fetch_docs` (defaults to `True` when `save_dir` is set), `max_docs_per_program`, `resume`, `min_interval`, `timeout`, `max_retries`, `progress`, `include_raw`.
+`get_all_data(limit=None, save_dir=None, export_format="parquet", **options)` is the convenience wrapper. Options: `include_paused`, `fetch_docs` (defaults to `True` when `save_dir` is set), `max_docs_per_program`, `resume`, `resume_max_age_hours`, `min_interval`, `timeout`, `max_retries`, `progress`, `include_raw`.
 
 ### What each record contains
 
 | Key | Description |
 | --- | --- |
-| `project`, `slug`, `url`, `status` | Identity; `status` is `active` or `paused` |
+| `schema_version` | Output schema version; checkpoint rows from older schemas are ignored |
+| `project`, `slug`, `url`, `status`, `paused` | Identity; `status` is `active` or `paused` |
 | `max_bounty`, `max_bounty_usd` | Headline maximum payout in USD |
-| `launch_date`, `updated_date`, `end_date`, `paused_at` | ISO dates |
+| `launch_date`, `updated_date`, `end_date`, `paused_at`, `paused_message` | ISO dates and pause reason |
 | `kyc_required`, `kyc_level`, `invite_only` | Access requirements |
+| `free_submission`, `pay_to_submit`, `pay_to_submit_fee_usdc` | Submission cost |
 | `proof_of_concept_type`, `primacy`, `network_type` | Program terms |
 | `rewards` | Per severity/asset type: `model`, `min_reward`, `max_reward`, `fixed_reward` |
 | `rewards_by_severity` | Highest reward and asset types per severity |
 | `impacts` | Accepted impacts with `severity`, `asset_type`, `description` |
-| `assets`, `assets_count`, `assets_by_type` | Full scope table (URL, type, description, added date) |
+| `assets`, `assets_count`, `assets_by_type` | Full scope table. Each asset has `url`, `urls`, `address`, `chain`, `type`, `description`, `added_at` |
+| `chains`, `chain` | Chain labels from tags, or derived from explorer URLs when tags are empty |
 | `overview`, `description`, `out_of_scope`, `prohibited_activities`, `feasibility_limitations` | Prose rules and scope text |
 | `known_issues`, `eligibility_criteria` | Extra constraints |
-| `audits` | `auditor`, `date`, `url` for every audit report |
-| `codebases`, `documentation` | Title/URL/description entries |
-| `links` | Website, GitHub, findings, plus flat lists of docs/codebases/audits |
+| `audits` | `auditor`, `date`, `url`, `urls` for every audit report |
+| `codebases`, `documentation` | Title/URL/description entries, with every URL in `urls` |
+| `links` | Website, GitHub, findings, plus flat lists of docs/codebases/audits and `github_urls`/`github_repos` |
+| `github_urls`, `github_repos` | Every GitHub URL in the payload and its repository roots |
 | `performance_metrics`, `tags`, `languages`, `ecosystems`, `product_types` | Classification and stats |
 | `docs` | Manifest of downloaded Markdown (`url`, `title`, `kind`, `status`, `file`, `bytes`) |
 | `scraped_at`, `source_url` | Provenance |
@@ -179,12 +184,12 @@ df["assets"] = df["assets"].map(json.loads)
 1. `GET https://immunefi.com/bug-bounty/` → the flight payload contains the summary of every program (slug, project, max bounty, KYC flag, tags…).
 2. For each slug, `GET /bug-bounty/<slug>/scope/` and `/bug-bounty/<slug>/information/` are parsed and merged. The scope page carries the full asset table; the information page carries long prose blocks such as feasibility limitations. `$<id>` references inside the payload are resolved, so rules text comes through intact.
 3. If a page has no usable payload, the HTML is re-rendered with Playwright (when installed) and parsed again.
-4. Links are ranked (documentation → codebases → website → audits → asset repos), fetched politely, and converted: GitHub repos become READMEs via `raw.githubusercontent.com/HEAD`, blobs become raw files, PDFs are text-extracted, everything else is HTML→Markdown.
-5. Records are appended to the checkpoint as soon as a program finishes, then exported once at the end.
+4. Links are ranked (documentation → codebases → website → every GitHub repo → audits → asset repos), fetched politely, and converted: GitHub repos become READMEs via `raw.githubusercontent.com/HEAD`, blobs become raw files, PDFs are text-extracted, everything else is HTML→Markdown.
+5. Records are appended to the checkpoint as soon as a program finishes, then exported once at the end. Error, incomplete, stale, and old-schema rows are never treated as completed, so an interrupted run retries them.
 
 ### Etiquette
 
-The scraper is deliberately polite: one request every 0.7 s per host by default, jittered exponential backoff on 429/5xx, and no concurrency. Keep `min_interval` at or above the default, and check Immunefi's terms before scraping at scale or republishing data.
+The scraper is deliberately polite: one request every 0.7 s per host by default, jittered exponential backoff on 429/5xx, adaptive per-host slowdown on 429/503, `Retry-After` support (seconds or HTTP date), and no concurrency. Keep `min_interval` at or above the default, and check Immunefi's terms before scraping at scale or republishing data.
 
 ## Tests
 
@@ -192,7 +197,7 @@ The scraper is deliberately polite: one request every 0.7 s per host by default,
 python -m unittest discover -s immunefi/tests -t .
 ```
 
-The suite is fully offline: flight-payload fixtures, URL classification, record normalisation, exports, and checkpoint resume.
+The suite is fully offline: real flight-payload fixtures for rows that previously swallowed following rows, URL/address/chain parsing, record normalisation, exports, checkpoint validation, HTTP retry/`Retry-After` behaviour, and end-to-end resume against a local HTTP server.
 
 ## Troubleshooting
 

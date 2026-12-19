@@ -1,0 +1,210 @@
+{
+  "contentfulId": "3Gzi6PwCMVBrl5vaeWKcbC",
+  "slug": "gmx",
+  "project": "GMX",
+  "tags": {
+    "language": [
+      "JavaScript",
+      "Solidity",
+      "Typescript"
+    ],
+    "ecosystem": [
+      "Arbitrum",
+      "Avalanche"
+    ],
+    "productType": [
+      "AMM",
+      "DEX"
+    ],
+    "programType": [
+      "Smart Contract",
+      "Websites and Applications"
+    ],
+    "projectType": [
+      "Defi"
+    ],
+    "general": [
+      "Triaged by Immunefi",
+      "Immunefi Standard",
+      "KYC Not Required",
+      "Paid Submissions",
+      "PoC Required"
+    ],
+    "featured": [
+      "Launched Recently"
+    ]
+  },
+  "githubUrl": null,
+  "isPayToSubmit": true,
+  "kyc": false,
+  "pausedAt": null,
+  "pausedMessage": null,
+  "maxBounty": 5000000,
+  "assetsBodyV2": "Please note that all contracts listed in the Assets in Scope table, as well as those found in the following repositories, are in scope for the GMX program:\n\n- https://github.com/gmx-io/gmx-contracts \n- http://github.com/gmx-io/gmx-synthetics \n- https://github.com/gmx-io/gmx-synthetics/tree/updates/deployments/arbitrum \n- https://github.com/gmx-io/gmx-synthetics/tree/updates/deployments/avalanche \n\n\nIf an impact can be caused to any other asset managed by GMX that isn’t on this table but for which the impact is in the Impacts in Scope section, you are encouraged to submit it for the consideration of the project. \n\nDetection of malicious Timelock transactions will be eligible for a bounty if it is submitted 1 hour after the malicious transaction was sent, this is to allow time for the GMX team to self-report based on their own monitoring. An exception to this would be if the Timelock transaction is able to cause losses in less than an hour’s time due to any misconfiguration of the Timelock, in which case it would be preferred that the report be submitted as early as possible.",
+  "programOverview": "GMX is a decentralized spot and perpetual exchange that supports low swap fees and zero price impact trades.\n\nTrading is supported by a unique multi-asset pool that earns liquidity providers fees from market making, swap fees, leverage trading (spreads, funding fees & liquidations) and asset rebalancing.\n\nFor more information about GMX, please visit [https://gmx.io/](https://gmx.io/). \n\nThis bug bounty program is focused on their smart contracts and app and is focused on preventing:\n\n  - Direct theft of any user funds, whether at-rest or in-motion, other than unclaimed yield\n  - Permanent freezing of funds\n  - Insolvency\n  - Loss of user funds by freezing, theft, or manipulation of the price of GLP\n  - Unable to call smart contract\n  - Thefts and freezing of principal of any amount\n  - Thefts and freezing of unclaimed yield of any amount\n  - Theft of governance funds",
+  "description": "GMX is a decentralized spot and perpetual exchange that supports low swap fees and zero price impact trades.",
+  "impactsBody": null,
+  "defaultFeasibilityLimitations": "The project may be receiving reports that are valid (the bug and attack vector are real) and cite assets and impacts that are in scope, but there may be obstacles or barriers to executing the attack in the real world. In other words, there is a question about how feasible the attack really is. Conversely, there may also be mitigation measures that projects can take to prevent the impact of the bug, which are not feasible or would require unconventional action and hence, should not be used as reasons for downgrading a bug's severity.\n\nTherefore, Immunefi has developed a set of feasibility limitation standards which by default states what security researchers, as well as projects, can or cannot cite when reviewing a bug report.\n- [Chain Rollbacks](https://immunefisupport.zendesk.com/hc/en-us/articles/16913153448721-Chain-Rollbacks)\n- [Pre-Impact Bug Monitoring](https://immunefisupport.zendesk.com/hc/en-us/articles/19430444320401-Pre-Impact-Bug-Monitoring)\n- [Attack Investment Amount](https://immunefisupport.zendesk.com/hc/en-us/articles/17243068885265-Attack-Investment-Amount)\n- [Attacks With A Financial Risk To The Attacker](https://immunefisupport.zendesk.com/hc/en-us/articles/17454897136401-Attacks-With-A-Financial-Risk-To-The-Attacker)\n- [When Is An Impactful Attack Downgraded To Griefing?](https://immunefisupport.zendesk.com/hc/en-us/articles/17455102268305-When-Is-An-Impactful-Attack-Downgraded-To-Griefing)",
+  "knownIssues": [
+    {
+      "description": "bonusRewards Lost During Account Transfer",
+      "link": "https://github.com/gmx-io/gmx-contracts/blob/fe55c4ba8911ae2378b50bfb9bece5ee50cf2af8/audits/Guardian_Audit_Report.pdf",
+      "lastUpdatedAt": "2023-11-26T21:00:00.000Z",
+      "relatedImpactInScope": "smart_contract"
+    },
+    {
+      "description": "ADL price wipe & swap lifting the trader PnL cap\nIs fixed in the release_2.2.1 branch\n\nCheck these commits: \n\n1. https://github.com/gmx-io/gmx-synthetics/commit/18b1a530fc08959dbbc8de62e9073e2b15931c63\n2. https://github.com/gmx-io/gmx-synthetics/commit/c58ea38aed904a92abfdfa37722b974551cda6af",
+      "link": "https://github.com/gmx-io/gmx-synthetics/commit/18b1a530fc08959dbbc8de62e9073e2b15931c63",
+      "lastUpdatedAt": "2026-10-27T15:04:48.799Z",
+      "relatedImpactInScope": "smart_contract"
+    },
+    {
+      "description": "This root of liquidation capping was already raised in a public report and acknowledged here as M-15:",
+      "link": "https://github.com/GuardianAudits/Audits/blob/main/GMX/V2.2/GMX_Crosschain_V2.2_4_report.pdf",
+      "lastUpdatedAt": "2026-06-26T16:18:20.259Z",
+      "relatedImpactInScope": "smart_contract"
+    },
+    {
+      "description": "Claiming and charging fees async process. Manual topup sometimes required. It is expected behaviour\n\nSee attached script for monitoring\n\nThis is example top up tx: https://arbiscan.io/tx/0xdbcc0b811223fed5063e1da2bc6373a9e019d005ffcf957beaca99b751543e0a",
+      "link": "https://github.com/gmx-io/gmx-synthetics/blob/updates/scripts/checkInsufficientFundingFeeForActivePositions.ts",
+      "lastUpdatedAt": "2026-07-01T08:54:57.468Z",
+      "relatedImpactInScope": "smart_contract"
+    },
+    {
+      "description": "Not a permanent DoS rather expected behaviour.\nGovernance can topup contract either manually or use syncFeeGmxTrackerBalance function in the VesterCap contract\n\nAlso already submitted",
+      "link": "https://bugs.immunefi.com/magnus/643/projects/406/reports/62031",
+      "lastUpdatedAt": "2026-07-02T02:48:24.364Z",
+      "relatedImpactInScope": "smart_contract"
+    },
+    {
+      "description": "Swap Occurs Without Market Update (M-04 finding in the Guardian report)",
+      "link": "https://github.com/GuardianAudits/Audits/blob/main/GMX/2025-02-27_GMX_Gasless.pdf",
+      "lastUpdatedAt": "2026-09-14T03:11:13.946Z",
+      "relatedImpactInScope": "smart_contract"
+    },
+    {
+      "description": "Editing the size of a TP/SL order that stores a collateral withdrawal (for example, one created with Keep leverage) changes only the size, because updateOrder cannot change initialCollateralDeltaAmount. The order keeps the withdrawal sized for the original close, which can leave the remaining position at a higher leverage than expected, and the Order Editor did not show this.",
+      "link": "https://github.com/gmx-io/gmx-interface/commit/ee8d7de55f81466b9323ef9f8295ca0b1847a853",
+      "lastUpdatedAt": "2026-12-15T16:27:07.931Z",
+      "relatedImpactInScope": "websites_and_applications"
+    }
+  ],
+  "assets": [
+    {
+      "id": "6znr3yyInsHNxHmK72oSOV",
+      "url": "https://arbiscan.io/address/0x489ee077994B6658eAfA855C308275EAd8097C4A",
+      "type": "smart_contract",
+      "addedAt": "2024-11-06T07:35:03.360Z",
+      "revision": 0,
+      "description": "Vault",
+      "isSafeHarbor": false,
+      "isPrimacyOfImpact": false,
+      "fund": null,
+      "info": null
+    },
+    {
+      "id": "3RzMeElWMsXtFKHqdte23C",
+      "url": "https://arbiscan.io/address/0xaBBc5F99639c9B6bCb58544ddf04EFA6802F4064",
+      "type": "smart_contract",
+      "addedAt": "2024-11-06T07:35:03.897Z",
+      "revision": 0,
+      "description": "Router",
+      "isSafeHarbor": false,
+      "isPrimacyOfImpact": false,
+      "fund": null,
+      "info": null
+    },
+    {
+      "id": "6CXWry8TcOoyf17cdLf7aq",
+      "url": "https://arbiscan.io/address/0x321f653eed006ad1c29d174e17d96351bde22649",
+      "type": "smart_contract",
+      "addedAt": "2024-11-06T07:35:04.479Z",
+      "revision": 0,
+      "description": "Glp Manager",
+      "isSafeHarbor": false,
+      "isPrimacyOfImpact": false,
+      "fund": null,
+      "info": null
+    },
+    {
+      "id": "12qnkwdy04V8R230LaRb1J",
+      "url": "https://arbiscan.io/address/0x5E4766F932ce00aA4a1A82d3Da85adf15C5694A1",
+      "type": "smart_contract",
+      "addedAt": "2024-11-06T07:35:04.981Z",
+      "revision": 0,
+      "description": "Reward RouterV2",
+      "isSafeHarbor": false,
+      "isPrimacyOfImpact": false,
+      "fund": null,
+      "info": null
+    },
+    {
+      "id": "2vKOQA2WB4OlMt8n9IS8vT",
+      "url": "https://arbiscan.io/address/0x4277f8F2c384827B5273592FF7CeBd9f2C1ac258",
+      "type": "smart_contract",
+      "addedAt": "2024-11-06T07:35:05.701Z",
+      "revision": 0,
+      "description": "GLP",
+      "isSafeHarbor": false,
+      "isPrimacyOfImpact": false,
+      "fund": null,
+      "info": null
+    }
+  ],
+  "rewards": [
+    {
+      "id": 53696,
+      "primacy": null,
+      "severity": "critical",
+      "assetType": "smart_contract",
+      "maxReward": 5000000,
+      "rewardModel": "up_to",
+      "rewardCalculationPercentage": 10
+    },
+    {
+      "id": 53697,
+      "primacy": null,
+      "severity": "high",
+      "assetType": "smart_contract",
+      "maxReward": 25000,
+      "minReward": 10000,
+      "rewardModel": "range"
+    }
+  ],
+  "programImpacts": [
+    {
+      "id": 52,
+      "severity": "medium",
+      "assetType": "websites_and_applications",
+      "description": "Redirecting users to malicious websites (open redirect)",
+      "isPredefined": true,
+      "discretionaryRewardAmount": null,
+      "isEligibleForRewardByImpact": false
+    },
+    {
+      "id": 30,
+      "severity": "medium",
+      "assetType": "smart_contract",
+      "description": "Block stuffing",
+      "isPredefined": true,
+      "discretionaryRewardAmount": null,
+      "isEligibleForRewardByImpact": false
+    }
+  ],
+  "programCodebases": [
+    {
+      "id": 99,
+      "url": "https://github.com/gmx-io/gmx-contracts",
+      "title": "GMX smart contracts",
+      "description": "Program smart contracts"
+    },
+    {
+      "id": 100,
+      "url": "http://github.com/gmx-io/gmx-synthetics",
+      "title": "GMX smart contracts",
+      "description": "Program smart contracts"
+    }
+  ],
+  "programDocumentations": [],
+  "audits": []
+}

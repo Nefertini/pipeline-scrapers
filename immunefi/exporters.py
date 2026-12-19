@@ -6,6 +6,7 @@ import csv
 import json
 import logging
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -129,11 +130,44 @@ def write_manifest(destination: Path, payload: Mapping[str, Any]) -> Path:
     return path
 
 
+def is_complete_record(record: Mapping[str, Any] | None, max_age_seconds: float | None = None) -> bool:
+    """Return whether a checkpoint row can safely stand in for a fresh scrape.
+
+    Error rows, rows missing identity, and rows older than ``max_age_seconds``
+    are rejected so an interrupted run can never turn a failed or stale program
+    into a permanently "completed" one.
+    """
+    if not isinstance(record, Mapping):
+        return False
+    if record.get("schema_version") != config.SCHEMA_VERSION:
+        return False
+    if record.get("status") not in {"active", "paused"}:
+        return False
+    if record.get("error"):
+        return False
+    if not record.get("slug") or not record.get("project"):
+        return False
+    if max_age_seconds is not None:
+        raw = record.get("scraped_at")
+        if not isinstance(raw, str):
+            return False
+        try:
+            scraped = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if scraped.tzinfo is None:
+            scraped = scraped.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) - scraped > timedelta(seconds=max_age_seconds):
+            return False
+    return True
+
+
 class Checkpoint:
     """Append-only JSONL store of finished programs, used to resume scrapes."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, max_age_seconds: float | None = None) -> None:
         self.path = path
+        self.max_age_seconds = max_age_seconds
         self._records: dict[str, dict[str, Any]] = {}
         if path.exists():
             self._load()
@@ -150,8 +184,12 @@ class Checkpoint:
                     logger.warning("Skipping corrupt checkpoint line in %s", self.path)
                     continue
                 slug = record.get("slug")
-                if slug:
-                    self._records[slug] = record
+                if not slug:
+                    continue
+                if not is_complete_record(record, self.max_age_seconds):
+                    logger.debug("Ignoring incomplete checkpoint row for %s", slug)
+                    continue
+                self._records[slug] = record
 
     @property
     def completed(self) -> set[str]:
@@ -163,6 +201,9 @@ class Checkpoint:
     def add(self, record: Mapping[str, Any]) -> None:
         slug = record.get("slug")
         if not slug:
+            return
+        if not is_complete_record(record):
+            logger.debug("Not checkpointing incomplete record for %s", slug)
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as handle:

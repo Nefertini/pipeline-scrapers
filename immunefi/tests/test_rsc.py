@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from pathlib import Path
 
 from immunefi import rsc
 
@@ -103,6 +104,85 @@ class ExtractTests(unittest.TestCase):
 
     def test_extract_program_missing(self):
         self.assertIsNone(rsc.extract_program(make_html('1:["nope"]')))
+
+    def test_extract_program_prefers_richest_candidate(self):
+        empty = {"contentfulId": "empty", "slug": "demo", "project": "Demo", "assets": []}
+        rich = {
+            "contentfulId": "rich",
+            "slug": "demo",
+            "project": "Demo",
+            "assets": [{"id": "a1"}, {"id": "a2"}],
+            "rewards": [{"severity": "critical", "maxReward": 10}],
+        }
+        html = make_html(
+            "\n".join(
+                [
+                    f'1:["$","main",null,{{"bounty":{json.dumps(empty)}}}]',
+                    f'2:["$","main",null,{{"bounty":{json.dumps(rich)}}}]',
+                ]
+            )
+        )
+        self.assertEqual(rsc.extract_program(html)["contentfulId"], "rich")
+
+    def test_extract_program_prefers_candidate_with_more_prose_on_tie(self):
+        empty = {"contentfulId": "empty", "slug": "demo", "project": "Demo", "assets": []}
+        prose = {
+            "contentfulId": "prose",
+            "slug": "demo",
+            "project": "Demo",
+            "assets": [],
+            "programOverview": "A full overview",
+        }
+        html = make_html(
+            "\n".join(
+                [
+                    f'1:["$","main",null,{{"bounty":{json.dumps(empty)}}}]',
+                    f'2:["$","main",null,{{"bounty":{json.dumps(prose)}}}]',
+                ]
+            )
+        )
+        self.assertEqual(rsc.extract_program(html)["contentfulId"], "prose")
+
+    def test_extract_bounty_index_prefers_largest_list(self):
+        html = make_html(
+            "\n".join(
+                [
+                    '1:["$","main",null,{"bounties":[{"slug":"one"}]}]',
+                    '2:["$","main",null,{"bounties":[{"slug":"one"},{"slug":"two"}]}]',
+                ]
+            )
+        )
+        self.assertEqual([item["slug"] for item in rsc.extract_bounty_index(html)], ["one", "two"])
+
+
+class RealPayloadRegressionTests(unittest.TestCase):
+    """Saved snippets from live pages that used to lose rows or whole programs."""
+
+    FIXTURES = Path(__file__).parent / "fixtures"
+
+    def _html(self, name: str) -> str:
+        return make_html((self.FIXTURES / f"{name}_scope_flight_snippet.txt").read_text())
+
+    def test_sei_rows_are_not_swallowed(self):
+        payload = (self.FIXTURES / "sei_scope_flight_snippet.txt").read_text()
+        rows = rsc.parse_flight(payload)
+        self.assertEqual(len(rows["63"]), 3234)
+        self.assertTrue(rows["64"].startswith("Rewards are distributed"))
+        program = rsc.extract_program(self._html("sei"))
+        self.assertIsNotNone(program)
+        assert program is not None
+        self.assertEqual(program["slug"], "sei")
+        self.assertEqual(len(program["assets"]), 4)
+
+    def test_ssvnetwork_rows_are_not_swallowed(self):
+        payload = (self.FIXTURES / "ssvnetwork_scope_flight_snippet.txt").read_text()
+        rows = rsc.parse_flight(payload)
+        self.assertEqual(len(rows["6a"]), 2166)
+        program = rsc.extract_program(self._html("ssvnetwork"))
+        self.assertIsNotNone(program)
+        assert program is not None
+        self.assertEqual(program["slug"], "ssvnetwork")
+        self.assertEqual(len(program["assets"]), 3)
 
 
 if __name__ == "__main__":

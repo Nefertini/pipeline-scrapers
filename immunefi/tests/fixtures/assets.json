@@ -1,0 +1,62 @@
+[
+  {
+    "id": "6znr3yyInsHNxHmK72oSOV",
+    "url": "https://arbiscan.io/address/0x489ee077994B6658eAfA855C308275EAd8097C4A",
+    "type": "smart_contract",
+    "addedAt": "2024-11-06T07:35:03.360Z",
+    "revision": 0,
+    "description": "Vault",
+    "isSafeHarbor": false,
+    "isPrimacyOfImpact": false,
+    "fund": null,
+    "info": null
+  },
+  {
+    "id": "5GqtMqeW4q31b6gOZBfTrJ",
+    "url": "https://solscan.io/account/StaKE6XNKVVhG8Qu9hDJBqCW3eRe7MDGLz17nJZetLT",
+    "type": "smart_contract",
+    "addedAt": "2026-01-08T09:23:34.111Z",
+    "revision": 0,
+    "description": "xORCA",
+    "isSafeHarbor": false,
+    "isPrimacyOfImpact": false,
+    "fund": null,
+    "info": null
+  },
+  {
+    "id": "99484",
+    "url": "https://www.oklink.com/fr/x-layer/address/0xfd28f108e95f4d41daae9dbfff707d677985998e/contract",
+    "type": "smart_contract",
+    "addedAt": "2026-04-09T12:00:04.899Z",
+    "revision": 0,
+    "description": "Protocol V3 - Core Protocol - ParallelAccessManager",
+    "isSafeHarbor": false,
+    "isPrimacyOfImpact": false,
+    "fund": null,
+    "info": null
+  },
+  {
+    "id": "98904",
+    "url": "https://github.com/rocket-pool/rocketpool/blob/v1.4/contracts/contract/util/SSZ.sol",
+    "type": "smart_contract",
+    "addedAt": "2026-02-17T13:18:36.488Z",
+    "revision": 0,
+    "description": "Set of utilities for working with SSZ serialisation and merklelisation",
+    "isSafeHarbor": false,
+    "isPrimacyOfImpact": false,
+    "fund": null,
+    "info": null
+  },
+  {
+    "id": "1qhmli2z5vjgYwce3kQCNf",
+    "url": "https://tronscan.org/#/contract/TGjYzgCyPobsNS9n6WcbdLVR9dH7mWqFx7/code",
+    "type": "smart_contract",
+    "addedAt": "2022-08-30T18:31:36.299Z",
+    "revision": 0,
+    "description": "Unitroller",
+    "isSafeHarbor": false,
+    "isPrimacyOfImpact": false,
+    "fund": null,
+    "info": null
+  }
+]

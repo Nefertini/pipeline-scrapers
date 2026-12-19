@@ -51,6 +51,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ignore and overwrite an existing checkpoint in --save-dir.",
     )
     parser.add_argument(
+        "--resume-max-age-hours",
+        type=float,
+        default=config.DEFAULT_CHECKPOINT_MAX_AGE_HOURS,
+        help="Ignore checkpoint rows older than this many hours (default: %(default)s).",
+    )
+    parser.add_argument(
         "--min-interval",
         type=float,
         default=config.DEFAULT_MIN_INTERVAL,
@@ -94,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
             export_format=args.export_format,
             include_paused=args.include_paused,
             resume=not args.no_resume,
+            resume_max_age_hours=args.resume_max_age_hours,
             fetch_docs=False if args.no_docs else None,
             max_docs_per_program=args.max_docs,
             progress=not args.quiet,

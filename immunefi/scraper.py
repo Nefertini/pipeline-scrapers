@@ -98,6 +98,7 @@ class ImmunefiScraper:
         export_format: str = "parquet",
         include_paused: bool = False,
         resume: bool = True,
+        resume_max_age_hours: float | None = config.DEFAULT_CHECKPOINT_MAX_AGE_HOURS,
         fetch_docs: bool | None = None,
         max_docs_per_program: int | None = None,
         progress: bool = True,
@@ -106,6 +107,9 @@ class ImmunefiScraper:
 
         ``fetch_docs=None`` fetches documentation only when ``save_dir`` is set,
         because downloaded Markdown is written next to the tabular export.
+
+        ``resume_max_age_hours`` rejects checkpoint rows older than the given
+        age. Pass ``None`` to trust the checkpoint indefinitely.
         """
         directory = Path(save_dir).expanduser() if save_dir else None
         if directory:
@@ -124,9 +128,21 @@ class ImmunefiScraper:
             checkpoint_path = directory / "checkpoint.jsonl"
             if checkpoint_path.exists() and not resume:
                 checkpoint_path.unlink()
-            checkpoint = Checkpoint(checkpoint_path)
+            max_age_seconds = (
+                None if resume_max_age_hours is None else max(0.0, resume_max_age_hours) * 3600
+            )
+            checkpoint = Checkpoint(checkpoint_path, max_age_seconds=max_age_seconds)
 
         summaries = self.list_bounties(limit=limit, include_paused=include_paused)
+        seen_slugs: set[str] = set()
+        unique_summaries: list[dict[str, Any]] = []
+        for summary in summaries:
+            slug = summary.get("slug")
+            if not slug or slug in seen_slugs:
+                continue
+            seen_slugs.add(slug)
+            unique_summaries.append(summary)
+        summaries = unique_summaries
         total = len(summaries)
         records: list[dict[str, Any]] = []
         started = time.monotonic()
@@ -136,11 +152,12 @@ class ImmunefiScraper:
             if not slug:
                 continue
             if checkpoint and resume and slug in checkpoint.completed:
-                cached = checkpoint.get(slug) or {}
-                records.append(cached)
-                if progress:
-                    logger.info("[%d/%d] %s — resumed from checkpoint", index, total, slug)
-                continue
+                cached = checkpoint.get(slug)
+                if cached:
+                    records.append(cached)
+                    if progress:
+                        logger.info("[%d/%d] %s — resumed from checkpoint", index, total, slug)
+                    continue
 
             record = self._scrape_one(
                 summary,
@@ -152,26 +169,38 @@ class ImmunefiScraper:
                 progress=progress,
             )
             records.append(record)
-            if checkpoint:
+            if checkpoint and record.get("status") != "error":
                 checkpoint.add(record)
 
         elapsed = time.monotonic() - started
+        succeeded = sum(1 for record in records if record.get("status") != "error")
+        failed = [record for record in records if record.get("status") == "error"]
         if directory:
             export_path = export_records(records, directory, export_format)
             manifest = {
                 "scraped_at": utc_now(),
                 "programs": len(records),
+                "programs_succeeded": succeeded,
+                "programs_failed": len(failed),
+                "failed_slugs": [record.get("slug") for record in failed],
                 "export_format": export_format,
                 "export_file": export_path.name,
                 "docs_dir": str(directory / "docs") if fetch_docs else None,
                 "duration_seconds": round(elapsed, 2),
                 "limit": limit,
                 "include_paused": include_paused,
+                "resume_max_age_hours": resume_max_age_hours,
             }
             write_manifest(directory, manifest)
             logger.info("Saved %d programs to %s", len(records), export_path)
         if progress:
-            logger.info("Finished %d programs in %.1fs", len(records), elapsed)
+            logger.info(
+                "Finished %d programs in %.1fs (%d succeeded, %d failed)",
+                len(records),
+                elapsed,
+                succeeded,
+                len(failed),
+            )
         return records
 
     # -- internals --------------------------------------------------------------
@@ -262,6 +291,7 @@ def get_all_data(
     timeout: float = config.DEFAULT_TIMEOUT,
     max_retries: int = config.DEFAULT_MAX_RETRIES,
     resume: bool = True,
+    resume_max_age_hours: float | None = config.DEFAULT_CHECKPOINT_MAX_AGE_HOURS,
     progress: bool = True,
     include_raw: bool = False,
 ) -> list[dict[str, Any]]:
@@ -284,6 +314,7 @@ def get_all_data(
             export_format=export_format,
             include_paused=include_paused,
             resume=resume,
+            resume_max_age_hours=resume_max_age_hours,
             fetch_docs=fetch_docs,
             max_docs_per_program=max_docs_per_program,
             progress=progress,
