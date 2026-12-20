@@ -59,6 +59,34 @@ class UrlHelperTests(unittest.TestCase):
             parsers.github_repo_from_url("https://github.com/o/r/blob/main/a.sol"), ("o", "r")
         )
         self.assertIsNone(parsers.github_repo_from_url("https://example.com/repo"))
+        # An org tab that looks like an in-repo path must not become a repo.
+        self.assertIsNone(
+            parsers.github_repo_from_url("https://github.com/orgs/acme/projects")
+        )
+
+    def test_github_repo_from_in_repo_links(self):
+        # A commit/pull/issue/release link still names its repository; the old
+        # blob|tree|raw-only matcher dropped these and lost the target.
+        for url in (
+            "https://github.com/acme/protocol/commit/deadbeef",
+            "https://github.com/acme/protocol/pull/7",
+            "https://github.com/acme/protocol/issues/3",
+            "https://github.com/acme/protocol/releases/tag/v1.0.0",
+        ):
+            self.assertEqual(
+                parsers.github_repo_from_url(url), ("acme", "protocol"), url
+            )
+
+    def test_github_repo_urls_collapses_commit_links(self):
+        self.assertEqual(
+            parsers.github_repo_urls(
+                [
+                    "https://github.com/acme/protocol/commit/deadbeef",
+                    "https://github.com/acme/protocol/issues/3",
+                ]
+            ),
+            ["https://github.com/acme/protocol"],
+        )
 
 
 class MergeTests(unittest.TestCase):

@@ -24,6 +24,17 @@ _GITHUB_PATH_RE = re.compile(
     r"^https?://(?:www\.)?github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+?)/"
     r"(?P<kind>blob|tree|raw)/(?P<ref>[^/]+)/(?P<path>.*)$"
 )
+# Any path that points inside a repository: a file (blob/tree/raw), a commit, a
+# pull request, an issue, a release, ...  The repository is always the first two
+# path segments, so a "fixed in this commit" link still names the repository the
+# scope is about.  `classify_url` keeps using `_GITHUB_PATH_RE` (file-only) so a
+# commit page is still fetched as a page, not a raw file.
+_GITHUB_IN_REPO_RE = re.compile(
+    r"^https?://(?:www\.)?github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)/"
+    r"(?:blob|tree|raw|commit|commits|pull|pulls|issues|releases|actions|wiki|"
+    r"compare|blame|discussions|security|network|graphs|pulse|projects|tags|"
+    r"edit|find)(?:/.*)?$"
+)
 _RAW_GITHUB_RE = re.compile(
     r"^https?://raw\.githubusercontent\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+?)/"
 )
@@ -234,10 +245,16 @@ def classify_url(url: str) -> str:
 
 def github_repo_from_url(url: str) -> tuple[str, str] | None:
     """Return ``(owner, repo)`` for any GitHub URL that points inside a repo."""
-    for pattern in (_GITHUB_REPO_RE, _GITHUB_PATH_RE, _RAW_GITHUB_RE):
+    for pattern in (_GITHUB_REPO_RE, _GITHUB_IN_REPO_RE, _RAW_GITHUB_RE):
         match = pattern.match(url)
         if match:
-            return match.group("owner"), match.group("repo")
+            owner, name = match.group("owner"), match.group("repo")
+            # `github.com/orgs/<org>/projects` is an org tab, not a repository.
+            if owner.lower() in {"orgs", "users"}:
+                continue
+            if name.endswith(".git"):
+                name = name[:-4]
+            return owner, name
     return None
 
 
