@@ -351,6 +351,47 @@ class DocumentLinkTests(unittest.TestCase):
         )
         self.assertEqual([link["category"] for link in links], ["codebase", "codebase", "audit"])
 
+    def test_raw_githubusercontent_repo_without_trailing_slash(self):
+        self.assertEqual(
+            parsers.github_repo_from_url(
+                "https://raw.githubusercontent.com/demo/repo"
+            ),
+            ("demo", "repo"),
+        )
+        self.assertEqual(
+            parsers.github_repo_from_url(
+                "https://raw.githubusercontent.com/demo/repo/main/src/a.sol"
+            ),
+            ("demo", "repo"),
+        )
+
+    def test_oklink_chain_is_found_after_locale_and_unknown_segment(self):
+        payload = {
+            "assets": [
+                {
+                    "url": "https://www.oklink.com/en/address/0x" + "a" * 40 + "/bsc"
+                }
+            ]
+        }
+        record = parsers.normalize_program(payload)
+        self.assertEqual(record["chains"], ["BSC"])
+
+    def test_string_asset_urls_are_not_iterated_as_characters(self):
+        record = {
+            "assets": [
+                {
+                    "type": "smart_contract",
+                    "urls": "https://github.com/demo/repo",
+                    "description": "Repo",
+                }
+            ]
+        }
+        links = parsers.collect_document_links(record)
+        self.assertEqual(
+            [link["url"] for link in links],
+            ["https://github.com/demo/repo"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

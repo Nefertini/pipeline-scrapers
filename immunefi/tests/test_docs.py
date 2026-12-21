@@ -6,9 +6,11 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 from unittest import mock
 
 from immunefi import docs
+from immunefi.http import HttpClient
 
 HTML = """
 <html><head><title>Demo</title><style>.x{}</style></head>
@@ -77,17 +79,37 @@ class GitHubPdfTests(unittest.TestCase):
                 self.bytes_calls += 1
                 return b"%PDF-1.4 binary"
 
-        client = _CountingClient()
-        fetcher = docs.DocumentFetcher(client, allow_playwright=False)
+        counter = _CountingClient()
+        fetcher = docs.DocumentFetcher(cast(HttpClient, counter), allow_playwright=False)
         with mock.patch.object(docs, "pdf_to_markdown", return_value="# Audit\n"):
             document = fetcher.fetch(
                 "https://github.com/demo/repo/blob/main/report.pdf", "Audit"
             )
         self.assertEqual(document.status, "ok")
         self.assertEqual(document.kind, "github_file")
-        self.assertEqual(client.text_calls, 0)
-        self.assertEqual(client.bytes_calls, 1)
+        self.assertEqual(counter.text_calls, 0)
+        self.assertEqual(counter.bytes_calls, 1)
         self.assertEqual(document.content, "# Audit\n")
+
+    def test_tree_url_is_rendered_as_markdown_not_raw_html(self):
+        class _TreeClient:
+            def __init__(self) -> None:
+                self.text_calls: list[str] = []
+
+            def get_text(self, url: str, **kwargs: object) -> str:
+                self.text_calls.append(url)
+                return HTML
+
+            def get_bytes(self, url: str, **kwargs: object) -> bytes:
+                raise AssertionError("tree pages must not be downloaded as bytes")
+
+        client = _TreeClient()
+        fetcher = docs.DocumentFetcher(cast(HttpClient, client), allow_playwright=False)
+        document = fetcher.fetch("https://github.com/demo/repo/tree/main/src", "Tree")
+        self.assertEqual(document.status, "ok")
+        self.assertEqual(client.text_calls, ["https://github.com/demo/repo/tree/main/src"])
+        self.assertNotIn("<html>", document.content or "")
+        self.assertIn("Protocol docs", document.content or "")
 
 
 class WriteDocumentsTests(unittest.TestCase):

@@ -66,7 +66,7 @@ class ExportTests(unittest.TestCase):
 
     def test_parquet_export(self):
         try:
-            import pandas as pd  # noqa: F401
+            import pandas as pd
             import pyarrow  # noqa: F401
         except ImportError:
             self.skipTest("pandas/pyarrow not installed")
@@ -79,9 +79,8 @@ class ExportTests(unittest.TestCase):
             self.assertIn("assets", frame.columns)
 
     def test_unknown_format_raises(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ValueError):
-                exporters.export_records(RECORDS, Path(tmp), "xml")
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ValueError):
+            exporters.export_records(RECORDS, Path(tmp), "xml")
 
     def test_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -100,7 +99,7 @@ class CheckpointTests(unittest.TestCase):
 
             reloaded = exporters.Checkpoint(path)
             self.assertEqual(reloaded.completed, {"demo"})
-            self.assertEqual(reloaded.get("demo")["project"], "Demo")
+            self.assertEqual((reloaded.get("demo") or {})["project"], "Demo")
 
     def test_ignores_corrupt_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,6 +161,16 @@ class CheckpointTests(unittest.TestCase):
             )
             self.assertEqual(checkpoint.completed, set())
             self.assertFalse(path.exists())
+
+    def test_ignores_valid_json_non_object_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "checkpoint.jsonl"
+            path.write_text(
+                json.dumps(RECORDS[0]) + "\n[1, 2, 3]\n\"scalar\"\n",
+                encoding="utf-8",
+            )
+            checkpoint = exporters.Checkpoint(path)
+            self.assertEqual(checkpoint.completed, {"demo"})
 
 
 if __name__ == "__main__":

@@ -229,7 +229,7 @@ class ImmunefiScraper:
                 summary=summary,
                 include_raw=self.include_raw,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one program must not abort the sweep
             logger.warning("[%d/%d] %s failed: %s", index, total, slug, exc)
             record = normalize_program({}, summary=summary)
             record["status"] = "error"
@@ -243,9 +243,10 @@ class ImmunefiScraper:
                     fetcher.fetch(link["url"], link["title"], link["category"]) for link in links
                 ]
                 record["docs"] = write_documents(documents, directory / "docs" / slug)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - documentation is best effort
                 logger.warning("Documentation step failed for %s: %s", slug, exc)
                 record["docs"] = []
+                record["docs_error"] = f"{type(exc).__name__}: {exc}"
 
         if progress:
             logger.info(
@@ -267,7 +268,7 @@ class ImmunefiScraper:
             try:
                 rendered = render_html(url)
             except Exception as exc:
-                logger.debug("Playwright could not render %s: %s", url, exc)
+                logger.debug("Playwright could not render %s: %s", url, exc, exc_info=True)
             else:
                 payload = extract_program(rendered)
         return payload
@@ -276,7 +277,7 @@ class ImmunefiScraper:
         try:
             html = self.client.get_text(url)
         except Exception as exc:
-            logger.debug("Request for %s failed: %s", url, exc)
+            logger.debug("Request for %s failed: %s", url, exc, exc_info=True)
             return None
         if not html:
             logger.debug("Empty response for %s", url)

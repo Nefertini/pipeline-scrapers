@@ -36,7 +36,7 @@ _GITHUB_IN_REPO_RE = re.compile(
     r"edit|find)(?:/.*)?$"
 )
 _RAW_GITHUB_RE = re.compile(
-    r"^https?://raw\.githubusercontent\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+?)/"
+    r"^https?://raw\.githubusercontent\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+?)(?:/.*)?$"
 )
 
 # Explorer hosts that identify a chain. The chain is not a separate field in
@@ -276,10 +276,12 @@ def collect_github_urls(payload: Mapping[str, Any]) -> list[str]:
     for text in _iter_strings(payload):
         for url in all_urls(text):
             host = urlparse(url).netloc.lower()
-            if host in {"github.com", "www.github.com"} or host.endswith("githubusercontent.com"):
-                if url not in seen:
-                    seen.add(url)
-                    urls.append(url)
+            if (
+                host in {"github.com", "www.github.com"}
+                or host.endswith("githubusercontent.com")
+            ) and url not in seen:
+                seen.add(url)
+                urls.append(url)
     return urls
 
 
@@ -306,7 +308,9 @@ def _chain_from_url(url: str) -> str | None:
         for segment in segments:
             if segment.lower() in _OKLINK_LOCALES:
                 continue
-            return _OKLINK_CHAINS.get(segment.lower())
+            chain = _OKLINK_CHAINS.get(segment.lower())
+            if chain:
+                return chain
         return None
     if host == "blockscout.com" and "/xdai/" in url:
         return "Gnosis"
@@ -474,8 +478,13 @@ def collect_document_links(record: Mapping[str, Any]) -> list[dict[str, str]]:
     for audit in record.get("audits") or []:
         add(audit.get("urls") or audit.get("url"), f"Audit by {audit.get('auditor') or 'unknown'}", "audit")
     for asset in record.get("assets") or []:
-        for url in asset.get("urls") or [asset.get("url") or ""]:
-            if classify_url(url) in {"repo", "github_file"}:
+        if not isinstance(asset, Mapping):
+            continue
+        asset_urls = asset.get("urls")
+        if isinstance(asset_urls, str):
+            asset_urls = [asset_urls]
+        for url in asset_urls or [asset.get("url") or ""]:
+            if isinstance(url, str) and classify_url(url) in {"repo", "github_file"}:
                 add(url, asset.get("description") or "Asset repository", "asset_repo")
 
     deduped: list[dict[str, str]] = []

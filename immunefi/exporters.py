@@ -183,6 +183,9 @@ class Checkpoint:
                 except json.JSONDecodeError:
                     logger.warning("Skipping corrupt checkpoint line in %s", self.path)
                     continue
+                if not isinstance(record, dict):
+                    logger.warning("Skipping non-object checkpoint line in %s", self.path)
+                    continue
                 slug = record.get("slug")
                 if not slug:
                     continue

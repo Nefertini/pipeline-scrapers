@@ -49,11 +49,13 @@ class RateLimiter:
             interval = self._intervals.get(host, self.min_interval)
             now = time.monotonic()
             last = self._last.get(host)
-            delay = 0.0 if last is None else interval - (now - last)
-            if delay > 0:
-                time.sleep(delay)
-                now = time.monotonic()
-            self._last[host] = now
+            # Reserve the next slot before sleeping so another thread targeting
+            # the same host queues behind it instead of sleeping in parallel.
+            start = now if last is None else max(now, last + interval)
+            self._last[host] = start
+        delay = start - now
+        if delay > 0:
+            time.sleep(delay)
 
     def interval(self, url: str) -> float:
         with self._lock:
@@ -182,7 +184,8 @@ class HttpClient:
             self.limiter.relax(url)
             return response
 
-        assert last_exc is not None
+        if last_exc is None:
+            raise RuntimeError(f"GET {url} exhausted retries without a response")
         raise last_exc
 
     def get_text(self, url: str, **kwargs: Any) -> str | None:

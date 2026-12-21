@@ -9,6 +9,7 @@ import unittest
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from immunefi import config, docs
@@ -62,11 +63,11 @@ SUMMARIES = [
 
 
 class _SiteHandler(BaseHTTPRequestHandler):
-    counts: Counter[str] = Counter()
+    counts: ClassVar[Counter[str]] = Counter()
     index_html = make_html(
         '1:["$","main",null,{"bounties":' + json.dumps(SUMMARIES) + "}]"
     )
-    pages = {
+    pages: ClassVar[dict[str, str]] = {
         "/bug-bounty/sei/scope/": make_html(
             (FIXTURES / "sei_scope_flight_snippet.txt").read_text()
         ),
@@ -75,7 +76,7 @@ class _SiteHandler(BaseHTTPRequestHandler):
         ),
     }
 
-    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+    def do_GET(self) -> None:
         type(self).counts[self.path] += 1
         if self.path == "/index":
             body = type(self).index_html.encode()
@@ -90,7 +91,7 @@ class _SiteHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *args: object) -> None:
+    def log_message(self, format: str, *args: object) -> None:
         pass
 
 
@@ -121,21 +122,26 @@ class DocumentLimitTests(unittest.TestCase):
                 {"title": "Two", "url": "https://docs.demo.xyz/two"},
             ],
         }
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
-            scraper_module, "DocumentFetcher", _FakeFetcher
-        ), mock.patch.object(scraper_module.ImmunefiScraper, "list_bounties", return_value=[record]), mock.patch.object(
-            scraper_module.ImmunefiScraper,
-            "get_program",
-            return_value={"slug": "demo", "project": "Demo"},
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(scraper_module, "DocumentFetcher", _FakeFetcher),
+            mock.patch.object(
+                scraper_module.ImmunefiScraper, "list_bounties", return_value=[record]
+            ),
+            mock.patch.object(
+                scraper_module.ImmunefiScraper,
+                "get_program",
+                return_value={"slug": "demo", "project": "Demo"},
+            ),
+            scraper_module.ImmunefiScraper(allow_playwright=False) as scraper,
         ):
-            with scraper_module.ImmunefiScraper(allow_playwright=False) as scraper:
-                result = scraper.scrape(
-                    save_dir=tmp,
-                    export_format="json",
-                    fetch_docs=True,
-                    max_docs_per_program=0,
-                    progress=False,
-                )
+            result = scraper.scrape(
+                save_dir=tmp,
+                export_format="json",
+                fetch_docs=True,
+                max_docs_per_program=0,
+                progress=False,
+            )
         self.assertEqual(calls, [])
         self.assertEqual(result[0]["docs"], [])
 

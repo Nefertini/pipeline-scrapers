@@ -10,7 +10,8 @@
 pip install -r immunefi/requirements.txt
 python -m unittest discover -s immunefi/tests -t .   # offline test suite
 python -m immunefi --limit 3 --save-dir data/immunefi  # live scrape
-python3 -m ruff check immunefi --select F,E9
+python3 -m ruff check .                              # bug-catching rules in ruff.toml
+python3 -m pyright                                   # standard mode, 0 errors
 ```
 
 Scraped output goes to `data/` (gitignored).

@@ -19,7 +19,7 @@ __version__ = "0.1.0"
 __all__ = [
     "EXPORT_FORMATS",
     "ImmunefiScraper",
+    "__version__",
     "get_all_data",
     "setup_logging",
-    "__version__",
 ]

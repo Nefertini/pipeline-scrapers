@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 import threading
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
 
 from immunefi.http import HttpClient, RateLimiter, _retry_after_seconds
 
 
 class _RetryHandler(BaseHTTPRequestHandler):
     calls = 0
-    statuses: list[int] = []
+    statuses: ClassVar[list[int]] = []
 
-    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+    def do_GET(self) -> None:
         status = type(self).statuses[min(type(self).calls, len(type(self).statuses) - 1)]
         type(self).calls += 1
         self.send_response(status)
@@ -25,7 +27,7 @@ class _RetryHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"ok" if status == 200 else b"retry")
 
-    def log_message(self, *args: object) -> None:
+    def log_message(self, format: str, *args: object) -> None:
         pass
 
 
@@ -65,6 +67,19 @@ class RateLimiterTests(unittest.TestCase):
             limiter.penalize(url)
         self.assertLessEqual(limiter.interval(url), 1.0)
 
+    def test_wait_does_not_block_other_hosts_while_sleeping(self):
+        limiter = RateLimiter(min_interval=0.3)
+        slow = "https://slow.example.test/page"
+        limiter.wait(slow)
+        worker = threading.Thread(target=limiter.wait, args=(slow,), daemon=True)
+        worker.start()
+        time.sleep(0.02)
+        started = time.monotonic()
+        limiter.wait("https://fast.example.test/page")
+        elapsed = time.monotonic() - started
+        worker.join(timeout=2)
+        self.assertLess(elapsed, 0.15)
+
 
 class HttpClientRetryTests(unittest.TestCase):
     def setUp(self):
@@ -88,9 +103,11 @@ class HttpClientRetryTests(unittest.TestCase):
     def test_final_429_returns_none_and_warns(self):
         _RetryHandler.statuses = [429]
         _RetryHandler.calls = 0
-        with HttpClient(min_interval=0, max_retries=2, backoff_base=0.01) as client:
-            with self.assertLogs("immunefi.http", level="WARNING") as captured:
-                self.assertIsNone(client.get_text(self.url))
+        with (
+            HttpClient(min_interval=0, max_retries=2, backoff_base=0.01) as client,
+            self.assertLogs("immunefi.http", level="WARNING") as captured,
+        ):
+            self.assertIsNone(client.get_text(self.url))
         self.assertEqual(_RetryHandler.calls, 3)
         self.assertTrue(any("Giving up" in line for line in captured.output))
 

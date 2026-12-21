@@ -139,7 +139,10 @@ class ExtractTests(unittest.TestCase):
                 ]
             )
         )
-        self.assertEqual(rsc.extract_program(html)["contentfulId"], "rich")
+        program = rsc.extract_program(html)
+        self.assertIsNotNone(program)
+        assert program is not None
+        self.assertEqual(program["contentfulId"], "rich")
 
     def test_extract_program_prefers_candidate_with_more_prose_on_tie(self):
         empty = {"contentfulId": "empty", "slug": "demo", "project": "Demo", "assets": []}
@@ -158,7 +161,10 @@ class ExtractTests(unittest.TestCase):
                 ]
             )
         )
-        self.assertEqual(rsc.extract_program(html)["contentfulId"], "prose")
+        program = rsc.extract_program(html)
+        self.assertIsNotNone(program)
+        assert program is not None
+        self.assertEqual(program["contentfulId"], "prose")
 
     def test_extract_bounty_index_prefers_largest_list(self):
         html = make_html(

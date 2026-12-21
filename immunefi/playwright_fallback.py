@@ -7,6 +7,7 @@ package works without it installed.
 from __future__ import annotations
 
 import logging
+from typing import Literal
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,12 @@ def is_available() -> bool:
     return True
 
 
-def render_html(url: str, *, timeout_ms: int = 45_000, wait_until: str = "networkidle") -> str:
+def render_html(
+    url: str,
+    *,
+    timeout_ms: int = 45_000,
+    wait_until: Literal["commit", "domcontentloaded", "load", "networkidle"] = "networkidle",
+) -> str:
     """Render ``url`` in headless Chromium and return the resulting HTML."""
     try:
         from playwright.sync_api import sync_playwright
@@ -39,7 +45,7 @@ def render_html(url: str, *, timeout_ms: int = 45_000, wait_until: str = "networ
     with sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(headless=True)
-        except Exception as exc:  # pragma: no cover - missing browser binary
+        except Exception as exc:
             raise PlaywrightUnavailable(f"{_INSTALL_HINT}\n({exc})") from exc
         try:
             page = browser.new_page(

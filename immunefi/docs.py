@@ -67,7 +67,7 @@ def _strip_html(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(_STRIP_TAGS):
         tag.decompose()
-    for element in soup.find_all(attrs={"class": re.compile(r"cookie|banner|sidebar|breadcrumb", re.I)}):
+    for element in soup.find_all(class_=re.compile(r"cookie|banner|sidebar|breadcrumb", re.I)):
         element.decompose()
     node = None
     for selector in _MAIN_SELECTORS:
@@ -165,7 +165,8 @@ class DocumentFetcher:
                 self._fetch_page(document)
         except PlaywrightUnavailable as exc:
             document.status, document.error = "error", str(exc)
-        except Exception as exc:  # network hiccups must never abort a scrape
+        except Exception as exc:
+            logger.debug("Document fetch failed for %s", document.url, exc_info=True)
             document.status, document.error = "error", f"{type(exc).__name__}: {exc}"
         document.bytes = len(document.content.encode("utf-8")) if document.content else 0
         return document
@@ -190,7 +191,14 @@ class DocumentFetcher:
         self._fetch_page(document)
 
     def _fetch_github_file(self, document: Document) -> None:
-        raw_url = _raw_github_url(document.url) or document.url
+        raw_url = _raw_github_url(document.url)
+        host = urlparse(document.url).netloc.lower()
+        if raw_url is None and host not in {"raw.githubusercontent.com"}:
+            # A ``/tree/`` URL has no raw counterpart: fetch the rendered page
+            # instead of saving GitHub's HTML as if it were Markdown.
+            self._fetch_page(document)
+            return
+        raw_url = raw_url or document.url
         if urlparse(raw_url).path.lower().endswith(".pdf"):
             data = self.client.get_bytes(raw_url, max_bytes=self.max_bytes)
             if data is None:
@@ -251,10 +259,17 @@ def write_documents(documents: Iterable[Document], directory: Path) -> list[dict
     """Write documents as Markdown files plus an ``index.json`` manifest."""
     directory.mkdir(parents=True, exist_ok=True)
     index: list[dict[str, Any]] = []
+    used_names: set[str] = set()
     for position, document in enumerate(documents, start=1):
         entry = document.as_dict()
         if document.status == "ok" and document.content:
-            name = f"{position:02d}-{slugify(document.title)}.md"
+            stem = f"{position:02d}-{slugify(document.title)}"
+            name = f"{stem}.md"
+            suffix = 2
+            while name in used_names:
+                name = f"{stem}-{suffix}.md"
+                suffix += 1
+            used_names.add(name)
             path = directory / name
             front_matter = (
                 "---\n"
