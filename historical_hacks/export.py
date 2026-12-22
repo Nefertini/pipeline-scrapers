@@ -83,6 +83,22 @@ def bounty_record(record: HistoricalHack) -> Dict[str, Any]:
     }
 
 
+def is_forkable(record: HistoricalHack) -> bool:
+    """A record may only be forked when this PoC named the block itself.
+
+    A block that came from anywhere else (a hand-edited manifest, a stale
+    cache, a PoC that forks nothing) has no provenance, and forking it would
+    quietly audit a height the exploit never ran at.  Such a record stays in
+    the manifest so the skip is visible, but never becomes a bounty.
+    """
+    return (
+        record.forkable
+        and record.fork_block is not None
+        and record.hack_block is not None
+        and record.block_provenance == "fork_call"
+    )
+
+
 def build_bounties(
     records: Sequence[HistoricalHack],
     *,
@@ -91,8 +107,7 @@ def build_bounties(
     return [
         bounty_record(record)
         for record in records
-        if (record.forkable and record.hack_block is not None)
-        or (include_standalone and not record.forkable)
+        if is_forkable(record) or (include_standalone and not record.forkable)
     ]
 
 

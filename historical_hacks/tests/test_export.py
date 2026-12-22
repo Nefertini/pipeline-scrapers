@@ -28,6 +28,9 @@ def make_record(index: int, *, forkable: bool = True) -> HistoricalHack:
         fork_block=1_000 + index if forkable else None,
         hack_block=1_001 + index if forkable else None,
         block_expression=f"{1_000 + index}",
+        # A parsed PoC whose cheatcode named the block: the only kind that may
+        # be forked.
+        block_provenance="fork_call" if forkable else "none",
         tx_hash="",
         targets=[TargetAddress(address=f"0x{index:040x}", label="Vault")],
         token_hints=[TokenHint(address="0x" + "11" * 20, label="DAI")],
@@ -216,3 +219,36 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ProvenanceGuardTests(unittest.TestCase):
+    """A block with no fork call behind it must never become a bounty."""
+
+    def test_forkable_record_without_provenance_is_dropped(self):
+        record = make_record(3)
+        record.block_provenance = "none"
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = write_exports(
+                [record],
+                {"parsed": 1, "skipped": []},
+                Path(tmp),
+                sample=None,
+                seed=0,
+            )
+            bounties = json.loads(paths["bounties"].read_text())
+            manifest = json.loads(paths["manifest"].read_text())
+        self.assertEqual(bounties["count"], 0)
+        # The record stays in the manifest so the skip is visible and explained.
+        self.assertEqual(manifest["count"], 1)
+        self.assertEqual(manifest["records"][0]["block_provenance"], "none")
+
+    def test_provenance_is_exported_in_the_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = write_exports(
+                [make_record(4)],
+                {"parsed": 1, "skipped": []},
+                Path(tmp),
+                sample=None,
+                seed=0,
+            )
+            manifest = json.loads(paths["manifest"].read_text())
+        self.assertEqual(manifest["records"][0]["block_provenance"], "fork_call")

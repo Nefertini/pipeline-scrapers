@@ -36,6 +36,10 @@ class HistoricalHack:
     hack_block: Optional[int]
     block_expression: str = ""
     block_inferred: bool = False
+    #: Where ``fork_block`` came from: ``fork_call`` when a cheatcode in this
+    #: PoC named it, ``none`` otherwise.  A block with no provenance must never
+    #: be forked: it would silently audit a height the exploit never used.
+    block_provenance: str = "none"
     tx_hash: str = ""
     targets: List[TargetAddress] = field(default_factory=list)
     token_hints: List[TokenHint] = field(default_factory=list)
@@ -71,6 +75,7 @@ class HistoricalHack:
             "hack_block": self.hack_block,
             "block_expression": self.block_expression,
             "block_inferred": self.block_inferred,
+            "block_provenance": self.block_provenance,
             "tx_hash": self.tx_hash,
             "targets": [target.to_dict() for target in self.targets],
             "token_hints": [token.to_dict() for token in self.token_hints],

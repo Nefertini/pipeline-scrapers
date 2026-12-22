@@ -38,6 +38,9 @@ class FoundryForkParsingTests(unittest.TestCase):
         self.assertEqual(record.fork_block, 18_999_999)
         self.assertEqual(record.hack_block, 19_000_000)
         self.assertTrue(record.block_inferred)
+        # The block came from this PoC's own cheatcode, so it may be forked.
+        self.assertEqual(record.block_provenance, "fork_call")
+        self.assertEqual(record.parse_diagnostics["block_provenance"], "fork_call")
         self.assertEqual(record.targets[0].address, "0x2222222222222222222222222222222222222222")
         self.assertEqual(record.targets[0].label, "Vault")
         self.assertEqual(record.token_hints[0].label, "DAI")

@@ -518,6 +518,7 @@ def parse_foundry_source(
     hack_block = fork_block + 1 if block_inferred else fork_block
     diagnostics: Dict[str, Any] = {
         "fork_calls": fork_calls,
+        "block_provenance": "fork_call",
         "declarations": {
             key: value for key, value in declarations.items() if key in block_expression
         },
@@ -534,6 +535,7 @@ def parse_foundry_source(
         hack_block=hack_block,
         block_expression=block_expression,
         block_inferred=block_inferred,
+        block_provenance="fork_call",
         tx_hash=tx_hash,
         targets=targets,
         token_hints=token_hints,
@@ -572,6 +574,7 @@ def parse_standalone_source(
         chain=None,
         fork_block=None,
         hack_block=None,
+        block_provenance="none",
         targets=targets,
         token_hints=token_hints,
         exploit_category=category,
