@@ -6,7 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from unittest import mock
 
 from immunefi import docs
@@ -143,6 +143,35 @@ class WriteDocumentsTests(unittest.TestCase):
             self.assertIn("Body.", written)
             manifest = json.loads((Path(tmp) / "index.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest[1]["status"], "empty")
+
+
+class TextByteLimitTests(unittest.TestCase):
+    class _Client:
+        def __init__(self, body: str) -> None:
+            self.body = body
+
+        def get_text(self, url: str, **kwargs: object) -> str:
+            return f"<html><body>{self.body}</body></html>"
+
+    def test_html_page_over_the_limit_is_rejected(self):
+        fetcher = docs.DocumentFetcher(
+            cast(Any, self._Client("x" * 5000)), max_bytes=100, allow_playwright=False
+        )
+
+        document = fetcher.fetch("https://example.com/large", "Large")
+
+        self.assertNotEqual(document.status, "ok")
+        self.assertLessEqual(document.bytes, 100)
+
+    def test_html_page_under_the_limit_is_accepted(self):
+        fetcher = docs.DocumentFetcher(
+            cast(Any, self._Client("x" * 50)), max_bytes=100, allow_playwright=False
+        )
+
+        document = fetcher.fetch("https://example.com/small", "Small")
+
+        self.assertEqual(document.status, "ok")
+        self.assertLessEqual(document.bytes, 100)
 
 
 if __name__ == "__main__":
