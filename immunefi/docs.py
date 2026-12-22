@@ -181,7 +181,7 @@ class DocumentFetcher:
         owner, name = repo
         for readme in _README_NAMES:
             raw_url = f"https://raw.githubusercontent.com/{owner}/{name}/HEAD/{readme}"
-            text = self.client.get_text(raw_url)
+            text = self._get_text(raw_url)
             if text:
                 document.kind = "readme"
                 document.url = raw_url
@@ -207,10 +207,10 @@ class DocumentFetcher:
                 return
             document.content = pdf_to_markdown(data, title=document.title)
         else:
-            text = self.client.get_text(raw_url)
+            text = self._get_text(raw_url)
             if not text:
                 document.status = "empty"
-                document.error = "GitHub file not reachable"
+                document.error = "GitHub file not reachable or exceeded size limit"
                 return
             document.content = self._as_markdown(text, raw_url, document.title)
         document.status = "ok"
@@ -225,8 +225,21 @@ class DocumentFetcher:
         document.content = pdf_to_markdown(data, title=document.title)
         document.status = "ok"
 
+    def _get_text(self, url: str) -> str | None:
+        """Fetch text and enforce ``max_bytes`` on the decoded body.
+
+        ``get_bytes`` already caps PDFs and raw GitHub files; the text paths
+        (READMEs, raw files, HTML pages) must apply the same limit so an
+        oversized page is never converted and written.
+        """
+        text = self.client.get_text(url)
+        if text is not None and len(text.encode("utf-8")) > self.max_bytes:
+            logger.debug("Skipping %s: text exceeds %d bytes", url, self.max_bytes)
+            return None
+        return text
+
     def _fetch_page(self, document: Document) -> None:
-        html = self.client.get_text(document.url)
+        html = self._get_text(document.url)
         markdown = ""
         if html:
             markdown = html_to_markdown(html, title=document.title)

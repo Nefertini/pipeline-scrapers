@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any, Mapping
@@ -21,6 +22,24 @@ from .playwright_fallback import is_available, render_html
 from .rsc import extract_bounty_index, extract_program
 
 logger = logging.getLogger(__name__)
+
+_SAFE_COMPONENT_RE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def _safe_path_component(value: str) -> str:
+    """Return a single filesystem-safe path component for ``value``.
+
+    A program slug is attacker-influenced index data.  Used verbatim as a path
+    component, an absolute or ``..`` slug escapes the output directory, so every
+    separator and traversal segment is replaced before joining.
+    """
+    text = str(value or "").strip()
+    if text and text not in {".", ".."} and not _SAFE_COMPONENT_RE.search(text):
+        return text
+    safe = _SAFE_COMPONENT_RE.sub("_", text).strip("._")
+    if not safe or safe in {".", ".."}:
+        return "program"
+    return safe
 
 
 class ImmunefiScraper:
@@ -242,7 +261,9 @@ class ImmunefiScraper:
                 documents = [
                     fetcher.fetch(link["url"], link["title"], link["category"]) for link in links
                 ]
-                record["docs"] = write_documents(documents, directory / "docs" / slug)
+                record["docs"] = write_documents(
+                    documents, directory / "docs" / _safe_path_component(slug)
+                )
             except Exception as exc:  # noqa: BLE001 - documentation is best effort
                 logger.warning("Documentation step failed for %s: %s", slug, exc)
                 record["docs"] = []

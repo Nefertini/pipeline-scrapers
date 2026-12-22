@@ -9,7 +9,7 @@ import unittest
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 from unittest import mock
 
 from immunefi import config, docs
@@ -226,6 +226,53 @@ class ResumeTests(unittest.TestCase):
             _SiteHandler.counts["/bug-bounty/ssvnetwork/scope/"],
             before["/bug-bounty/ssvnetwork/scope/"] + 1,
         )
+
+
+class SlugPathSafetyTests(unittest.TestCase):
+    def test_safe_path_component_neutralises_traversal(self):
+        self.assertEqual(scraper_module._safe_path_component("good-slug"), "good-slug")
+        for hostile in ("../escape", "/abs/path", "a/../../b", "..", ".", "C:\\x"):
+            safe = scraper_module._safe_path_component(hostile)
+            self.assertNotIn("/", safe)
+            self.assertNotIn("\\", safe)
+            self.assertNotIn(safe, {"", ".", ".."})
+
+    def test_scrape_one_writes_docs_under_the_output_directory(self):
+        class _Fetcher:
+            def fetch(self, url, title, category="documentation"):
+                return docs.Document(
+                    url=url,
+                    title=title,
+                    category=category,
+                    kind="page",
+                    status="ok",
+                    content="hello",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            escaped = Path(tmp) / "escaped" / "payload"
+            scraper = ImmunefiScraper(allow_playwright=False)
+            payload = {
+                "slug": str(escaped),
+                "project": "Project",
+                "programDocumentations": [
+                    {"url": "https://example.com/doc", "title": "Doc"}
+                ],
+            }
+            scraper.get_program = lambda _slug: payload  # type: ignore[method-assign]
+            record = scraper._scrape_one(
+                {"slug": str(escaped), "project": "Project"},
+                index=1,
+                total=1,
+                directory=out,
+                fetcher=cast(Any, _Fetcher()),
+                max_docs=1,
+                progress=False,
+            )
+            self.assertEqual(record["docs"][0]["status"], "ok")
+            self.assertFalse(escaped.exists())
+            self.assertTrue(any(out.rglob("01-doc.md")))
 
 
 if __name__ == "__main__":
