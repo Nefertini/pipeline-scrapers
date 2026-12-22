@@ -221,6 +221,44 @@ class StandaloneParsingTests(unittest.TestCase):
         self.assertEqual(outcome.skipped_reason, "no_contract")
 
 
+class CommentStrippingTests(unittest.TestCase):
+    def test_single_quoted_string_with_double_quote_does_not_desync(self):
+        source = (
+            "contract T {\n"
+            "    string s = 'a\"b';\n"
+            "    // vm.createSelectFork(\"mainnet\", 123);\n"
+            "    address constant Target = 0x1111111111111111111111111111111111111111;\n"
+            "}\n"
+        )
+        self.assertNotIn("createSelectFork", strip_comments(source))
+        outcome = parse_foundry_source(source, "src/test/2024-01/Fake_exp.sol")
+        self.assertFalse(outcome.ok)
+        self.assertIsNone(outcome.record)
+        self.assertEqual(outcome.skipped_reason, "no_fork_call")
+
+    def test_string_literal_contents_are_preserved(self):
+        source = "contract T { string s = 'a\"b'; }"
+        self.assertEqual(strip_comments(source), source)
+
+
+class AttackerLabelTests(unittest.TestCase):
+    def test_legit_target_names_are_not_hidden(self):
+        from historical_hacks.parser import extract_addresses
+
+        code = (
+            "CheatPool internal constant cheatPool = "
+            "CheatPool(0x2222222222222222222222222222222222222222);\n"
+            "ConsoleVault internal constant consoleVault = "
+            "ConsoleVault(0x3333333333333333333333333333333333333333);\n"
+            "address internal constant attacker = 0x4444444444444444444444444444444444444444;\n"
+        )
+        targets, _tokens, _meta = extract_addresses("", code)
+        addresses = {target.address for target in targets}
+        self.assertIn("0x2222222222222222222222222222222222222222", addresses)
+        self.assertIn("0x3333333333333333333333333333333333333333", addresses)
+        self.assertNotIn("0x4444444444444444444444444444444444444444", addresses)
+
+
 class RealWorldSmokeTests(unittest.TestCase):
     @unittest.skipUnless(
         Path("/tmp/DeFiHackLabs/src/test").is_dir(),

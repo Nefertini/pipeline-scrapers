@@ -21,7 +21,13 @@ _TX_RE = re.compile(r"0x[a-fA-F0-9]{64}")
 _HEX_BYTES_RE = re.compile(r'hex"([0-9a-fA-F]{64})"')
 _CHEATCODE = "0x7109709ecfa91a80626ff3989d68f67f5b1dd12d"
 _INFRA = {_CHEATCODE, "0x" + "00" * 20}
-_ATTACKER_RE = re.compile(r"attacker|hacker|exploiter|badactor|evil|cheat|console|\bvm\b", re.I)
+# Attacker labels are matched as standalone tokens so a real target named e.g.
+# ``CheatPool`` or ``ConsoleVault`` is not dropped: the word must not be part of
+# a longer alphabetic identifier (trailing digits such as ``attacker2`` are ok).
+_ATTACKER_RE = re.compile(
+    r"(?<![A-Za-z])(?:attacker|hacker|exploiter|badactor|evil|cheat|console|vm)(?![A-Za-z])",
+    re.I,
+)
 _TOKEN_TYPE_RE = re.compile(r"\b(?:IERC20|IERC721|IERC1155|ERC20|ERC721|ERC1155)\b")
 _TOKEN_NAME_RE = re.compile(
     r"token|erc20|erc721|erc1155|usdc|usdt|dai|weth|wbtc|busd|usde|usds|"
@@ -78,6 +84,7 @@ def strip_comments(text: str) -> str:
     out: List[str] = []
     index = 0
     state = "code"
+    quote = ""
     while index < len(text):
         char = text[index]
         nxt = text[index + 1] if index + 1 < len(text) else ""
@@ -92,6 +99,7 @@ def strip_comments(text: str) -> str:
                 continue
             if char in ('"', "'"):
                 state = "string"
+                quote = char
                 out.append(char)
                 index += 1
                 continue
@@ -114,7 +122,10 @@ def strip_comments(text: str) -> str:
                 out.append(text[index + 1])
                 index += 2
                 continue
-            if char == '"':
+            # Close only on the quote that opened the string.  Closing on any
+            # double quote desynchronises on a single-quoted string containing
+            # ``"`` and lets a commented-out fork call be parsed as real.
+            if char == quote:
                 state = "code"
             index += 1
     return "".join(out)
