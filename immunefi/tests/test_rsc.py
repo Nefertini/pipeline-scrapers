@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tracemalloc
 import unittest
 from pathlib import Path
 
@@ -121,6 +122,34 @@ class ExtractTests(unittest.TestCase):
 
     def test_extract_program_missing(self):
         self.assertIsNone(rsc.extract_program(make_html('1:["nope"]')))
+
+    def test_shared_reference_is_resolved_once(self):
+        """A page may point many entries at one row; that must not cost N copies."""
+        row = {f"k{index}": index for index in range(2000)}
+        payload = "\n".join(
+            [
+                f"1:{json.dumps(row)}",
+                f'2:{json.dumps({"bounties": ["$1"] * 500})}',
+            ]
+        )
+        html = make_html(payload)
+        size = len(html.encode("utf-8"))
+
+        tracemalloc.start()
+        try:
+            bounties = rsc.extract_bounty_index(html)
+            _current, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+
+        self.assertEqual(len(bounties), 500)
+        self.assertEqual(bounties[0]["k1999"], 1999)
+        self.assertLess(peak, 20 * size, f"{size} byte page expanded to {peak} bytes")
+
+    def test_self_referential_row_terminates(self):
+        rows = {"1": {"self": "$1"}}
+        # One level of expansion, then the in-progress row resolves to None.
+        self.assertEqual(rsc.resolve(rows["1"], rows)["self"], {"self": None})
 
     def test_extract_program_prefers_richest_candidate(self):
         empty = {"contentfulId": "empty", "slug": "demo", "project": "Demo", "assets": []}
