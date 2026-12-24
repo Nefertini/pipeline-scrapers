@@ -119,6 +119,41 @@ class ExportTests(unittest.TestCase):
             self.assertFalse(manifest["records"][0]["forkable"])
 
 
+class TokenHintContractTests(unittest.TestCase):
+    """``manifest["records"][i]["token_hints"]`` is what the gauntlet loads.
+
+    ``run_historical_gauntlet.HistoricalTarget.token_hints()`` reads the manifest
+    ``token_hints`` entries (dicts with ``address``, or bare strings) and never
+    treats bounty ``assets`` -- which the exporter fills with target contracts --
+    as tokens.  Pin that shape here so the two repos cannot drift.
+    """
+
+    def test_manifest_records_carry_addressable_token_hints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = write_exports(
+                [make_record(1)], {"parsed": 1, "skipped": []}, Path(tmp), sample=1, seed=0
+            )
+            manifest = json.loads(paths["manifest"].read_text())
+            bounties = json.loads(paths["bounties"].read_text())
+            record = manifest["records"][0]
+
+            hints = record["token_hints"]
+            self.assertEqual([hint["address"] for hint in hints], ["0x" + "11" * 20])
+            self.assertTrue(all(isinstance(hint, dict) for hint in hints))
+
+            # The gauntlet's loader, verbatim: dict entries and bare strings.
+            loaded = []
+            for hint in hints:
+                address = hint.get("address") if isinstance(hint, dict) else hint
+                if address:
+                    loaded.append(address.lower())
+            self.assertEqual(loaded, ["0x" + "11" * 20])
+
+            # Bounty assets are target contracts, never the drained token.
+            assets = bounties["programs"][0]["assets"]
+            self.assertEqual([asset["address"] for asset in assets], ["0x" + f"{1:040x}"])
+
+
 class SourceCacheTests(unittest.TestCase):
     class RecordingRunner:
         def __init__(self) -> None:

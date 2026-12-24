@@ -251,7 +251,31 @@ EXPLORERS: Dict[str, str] = {
     "Zircuit": "https://explorer.zircuit.com",
 }
 
+#: RPC endpoints whose labels are not chain aliases (``mainnet.base.org`` has a
+#: generic ``mainnet`` label plus a chain label, and the generic one must never
+#: win), or whose chain label is not in ``CHAIN_ALIASES`` at all.
+_RPC_HOST_HINTS: Dict[str, str] = {
+    "mainnet.base.org": "Base",
+    "mainnet.optimism.io": "Optimism",
+    "mainnet.unichain.org": "Unichain",
+    "mainnet.era.zksync.io": "zkSync",
+    "mainnet.mode.network": "Mode",
+    "mainnet.gnosischain.com": "Gnosis",
+    "rpc.gnosischain.com": "Gnosis",
+    "mainnet.citrea.xyz": "Citrea",
+    "mainnet.plasma.to": "Plasma",
+    "rpc.monad.xyz": "Monad",
+    "mainnet.berachain.com": "Berachain",
+    "mainnet.ink": "Ink",
+    "mainnet.worldchain.xyz": "World",
+}
+
+#: Tokens that name Ethereum only because it is the default chain; a chain
+#: token elsewhere in the same string is more specific and has to win.
+_GENERIC_ETH_TOKENS = frozenset({"mainnet", "main", "eth", "ethereum"})
+
 _URL_HINTS: Dict[str, str] = {
+    **_RPC_HOST_HINTS,
     "etherscan.io": "Ethereum",
     "bscscan.com": "BSC",
     "basescan.org": "Base",
@@ -374,6 +398,32 @@ _ENV_HINTS: Dict[str, str] = {
 }
 
 
+def _token_chain(token: str) -> Optional[str]:
+    chain = CHAIN_ALIASES.get(token)
+    if chain is None:
+        chain = _ENV_HINTS.get(token.upper())
+    return chain
+
+
+def _chain_from_tokens(text: str) -> Optional[str]:
+    """Chain named by ``text``'s tokens, preferring a specific chain over Ethereum.
+
+    ``https://mainnet.base.org`` carries both a generic ``mainnet`` label and a
+    chain label; reading the first match made every ``mainnet.*`` endpoint
+    Ethereum, which exported PoCs on the wrong network.
+    """
+    generic: Optional[str] = None
+    for token in re.split(r"[^a-z0-9]+", text):
+        chain = _token_chain(token)
+        if chain is None:
+            continue
+        if token in _GENERIC_ETH_TOKENS:
+            generic = generic or chain
+            continue
+        return chain
+    return generic
+
+
 def normalize_chain(value: str) -> Optional[str]:
     text = value.strip().strip("\"'").lower()
     if not text:
@@ -383,15 +433,11 @@ def normalize_chain(value: str) -> Optional[str]:
     for chain in CHAIN_IDS:
         if text == chain.lower():
             return chain
-    for host, chain in _URL_HINTS.items():
+    # Longest host first: ``optimistic.etherscan.io`` must beat ``etherscan.io``.
+    for host, chain in sorted(_URL_HINTS.items(), key=lambda item: -len(item[0])):
         if host in text:
             return chain
-    for token in re.split(r"[^a-z0-9]+", text):
-        if token in CHAIN_ALIASES:
-            return CHAIN_ALIASES[token]
-        if token.upper() in _ENV_HINTS:
-            return _ENV_HINTS[token.upper()]
-    return None
+    return _chain_from_tokens(text)
 
 
 def chain_id_for(chain: Optional[str]) -> Optional[int]:
@@ -403,10 +449,7 @@ def explorer_for(chain: Optional[str]) -> Optional[str]:
 
 
 def chain_from_env_text(text: str) -> Optional[str]:
-    for token in re.split(r"[^A-Za-z0-9]+", text.upper()):
-        if token in _ENV_HINTS:
-            return _ENV_HINTS[token]
-    return None
+    return _chain_from_tokens(text.lower())
 
 
 def known_chains() -> Iterable[str]:
