@@ -152,8 +152,20 @@ def parse_flight(payload: str) -> dict[str, Any]:
     return rows
 
 
-def resolve(value: Any, rows: dict[str, Any], _depth: int = 0) -> Any:
-    """Replace ``$<id>`` placeholders with the rows they point at."""
+def resolve(
+    value: Any,
+    rows: dict[str, Any],
+    _depth: int = 0,
+    _resolved: dict[str, Any] | None = None,
+) -> Any:
+    """Replace ``$<id>`` placeholders with the rows they point at.
+
+    Each referenced row is resolved **once per top-level call** and shared by
+    every placeholder that names it (``_resolved``).  Re-resolving per
+    placeholder made a page's cost quadratic in its reference count: 500
+    ``"$1"`` entries against one 2 KB row allocated 500 copies of that row, so a
+    35 KB hostile page -- or one poisoned cache entry -- could exhaust memory.
+    """
     if _depth > 32:
         return value
     if isinstance(value, str):
@@ -161,13 +173,30 @@ def resolve(value: Any, rows: dict[str, Any], _depth: int = 0) -> Any:
             return None
         ref = _REF.match(value)
         if ref and ref.group(1) in rows:
-            return resolve(rows[ref.group(1)], rows, _depth + 1)
+            row_id = ref.group(1)
+            cache = _resolved if _resolved is not None else {}
+            if row_id in cache:
+                return cache[row_id]
+            # Seed the cache before recursing so a self-referential row cannot
+            # spin: ``$1`` inside row ``1`` resolves to None, not to itself.
+            cache[row_id] = None
+            cache[row_id] = resolve(rows[row_id], rows, _depth + 1, cache)
+            return cache[row_id]
         return value
     if isinstance(value, dict):
-        return {key: resolve(item, rows, _depth + 1) for key, item in value.items()}
+        return {
+            key: resolve(item, rows, _depth + 1, _resolved)
+            for key, item in value.items()
+        }
     if isinstance(value, list):
-        return [resolve(item, rows, _depth + 1) for item in value]
+        return [resolve(item, rows, _depth + 1, _resolved) for item in value]
     return value
+
+
+def resolve_many(values: Iterable[Any], rows: dict[str, Any]) -> list[Any]:
+    """Resolve a list of values, sharing one row cache across all of them."""
+    cache: dict[str, Any] = {}
+    return [resolve(value, rows, _resolved=cache) for value in values]
 
 
 def iter_objects(value: Any) -> Iterable[dict[str, Any]]:
@@ -202,7 +231,7 @@ def extract_bounty_index(html: str) -> list[dict[str, Any]]:
         for candidate in iter_objects(row):
             bounties = candidate.get("bounties")
             if isinstance(bounties, list) and len(bounties) > len(best):
-                best = [resolve(item, rows) for item in bounties]
+                best = resolve_many(bounties, rows)
     if best:
         return best
     raise ValueError("No bounty list found in page payload")
