@@ -383,10 +383,33 @@ class S10_5_ChainVocabularyTests(unittest.TestCase):
         self.assertTrue(chain_supported("HyperEVM"))
         self.assertTrue(chain_supported("Polygon zkEVM"))
         self.assertTrue(chain_supported("World"))
-        # Chains the audited consumer has no id/endpoint for are marked, not hidden.
-        self.assertFalse(chain_supported("Moonriver"))
-        self.assertFalse(chain_supported("Citrea"))
-        self.assertFalse(chain_supported("Flow"))
+
+    def test_no_exported_chain_is_marked_unsupported(self):
+        # The consumer resolves these by numeric id since neural-evm-hunter
+        # ae09206, so a False here would send 37 records down the "cannot place"
+        # path the exporter added for chains it genuinely cannot serve.
+        unsupported = [label for label in CHAIN_IDS if not chain_supported(label)]
+        self.assertEqual(unsupported, [])
+        unkeyed = [
+            label for label in CHAIN_IDS if canonical_chain(label) not in CONSUMER_CHAIN_KEYS
+        ]
+        self.assertEqual(unkeyed, [])
+
+    def test_the_previously_unplaceable_chains_are_now_marked_supported(self):
+        for label in (
+            "Moonriver",
+            "Citrea",
+            "Flow",
+            "Metis",
+            "Kava",
+            "Cronos",
+            "Manta",
+            "Neo X",
+            "Taiko",
+            "Zircuit",
+        ):
+            with self.subTest(label=label):
+                self.assertTrue(chain_supported(label))
 
     def test_exported_bounty_uses_the_canonical_key(self):
         record = parse(METER_POC, "src/test/2022-02/Meter_exp.sol")
@@ -394,12 +417,38 @@ class S10_5_ChainVocabularyTests(unittest.TestCase):
         self.assertEqual(bounty["chain"], "moonriver")
         self.assertEqual(bounty["chain_label"], "Moonriver")
         self.assertEqual(bounty["chain_id"], 1285)
-        self.assertFalse(bounty["chain_supported"])
+        self.assertTrue(bounty["chain_supported"])
         self.assertEqual(bounty["assets"][0]["chain"], "moonriver")
         manifest = build_manifest([record], {}, sample=None, seed=0)
         entry = manifest["records"][0]
         self.assertEqual(entry["chain_slug"], "moonriver")
-        self.assertFalse(entry["chain_supported"])
+        self.assertTrue(entry["chain_supported"])
+
+
+class ConsumerSeamContractTests(unittest.TestCase):
+    """The export carries every field the consumer's loader reads.
+
+    ``neural-evm-hunter``'s ``load_corpus`` (ae09206) takes the target address
+    from ``assets[].address``, the fork height from ``fork_block`` with
+    ``block_number - 1`` only as a fallback, the chain from ``chain_id`` first
+    and ``chain`` second, and the seed transaction from ``historical.tx_hash``
+    so it can resolve the exact pre-attack block itself.  A rename on either
+    side breaks the seam silently, so pin the names here.
+    """
+
+    def test_bounty_carries_the_fields_the_consumer_reads(self):
+        record = parse(JULSWAP_POC, "src/test/2021-05/JulSwap_exp.sol")
+        bounty = bounty_record(record)
+        self.assertTrue(bounty["assets"][0]["address"].startswith("0x"))
+        self.assertIsInstance(bounty["fork_block"], int)
+        self.assertIsInstance(bounty["block_number"], int)
+        self.assertEqual(bounty["block_number"], bounty["fork_block"] + 1)
+        self.assertIsInstance(bounty["chain_id"], int)
+        self.assertIsInstance(bounty["chain"], str)
+        self.assertRegex(bounty["historical"]["tx_hash"], r"^0x[0-9a-f]{64}$")
+        # The consumer forks one block before the transaction it can see; when
+        # the export already names the fork block it never has to infer one.
+        self.assertLess(bounty["fork_block"], bounty["block_number"])
 
 
 class S10_6_MoonriverExplorerTests(unittest.TestCase):
