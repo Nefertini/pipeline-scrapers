@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import unittest
 from pathlib import Path
 
@@ -262,17 +263,36 @@ class AttackerLabelTests(unittest.TestCase):
         self.assertNotIn("0x4444444444444444444444444444444444444444", addresses)
 
 
+def _defihacklabs_checkout() -> Path | None:
+    """A real corpus checkout, from a local clone or the CLI's cache directory."""
+    candidates = [Path("/tmp/DeFiHackLabs")]
+    cache = os.environ.get("HISTORICAL_HACKS_CACHE")
+    if cache:
+        candidates.append(Path(cache) / "defihacklabs")
+    else:
+        from historical_hacks.cli import DEFAULT_CACHE
+
+        candidates.append(Path(DEFAULT_CACHE) / "defihacklabs")
+    for candidate in candidates:
+        if (candidate / "src" / "test").is_dir():
+            return candidate
+    return None
+
+
+DEHACKLABS_ROOT = _defihacklabs_checkout()
+
+
 class RealWorldSmokeTests(unittest.TestCase):
     @unittest.skipUnless(
-        Path("/tmp/DeFiHackLabs/src/test").is_dir(),
-        "real DeFiHackLabs checkout is not present",
+        DEHACKLABS_ROOT is not None,
+        "real DeFiHackLabs checkout is not present (run the CLI once to warm the cache)",
     )
     def test_real_defihacklabs_parser_recall(self):
         from historical_hacks.collect import collect_source
         from historical_hacks.sources import get_source
 
-        root = Path("/tmp/DeFiHackLabs")
-        collection = collect_source(get_source("defihacklabs"), root)
+        assert DEHACKLABS_ROOT is not None
+        collection = collect_source(get_source("defihacklabs"), DEHACKLABS_ROOT)
         self.assertGreater(len(collection.records), 900)
         self.assertTrue(any("Euler" in record.path for record in collection.records))
 

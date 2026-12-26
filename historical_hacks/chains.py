@@ -445,6 +445,12 @@ def normalize_chain(value: str) -> Optional[str]:
     for chain in CHAIN_IDS:
         if text == chain.lower():
             return chain
+    # A canonical key we publish must also be a key we accept, otherwise
+    # ``chain_supported(bounty["chain"])`` contradicts the flag the same export
+    # wrote.  ``worldchain`` was the one key that failed this round trip.
+    for label, slug in CHAIN_SLUGS.items():
+        if text == slug:
+            return label
     # An exact explorer host is authoritative: ``moonriver.moonscan.io`` names
     # Moonriver even though the generic ``moonscan.io`` suffix says Moonbeam.
     host = _host_of(text)

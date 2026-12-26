@@ -377,6 +377,13 @@ class S10_5_ChainVocabularyTests(unittest.TestCase):
                 self.assertRegex(slug, r"^[a-z0-9]+(-[a-z0-9]+)*$")
                 self.assertIsInstance(chain_id_for(label), int)
 
+    def test_every_canonical_key_is_accepted_back(self):
+        # Feeding the published key back in must agree with the published flag.
+        for label, slug in CHAIN_SLUGS.items():
+            with self.subTest(label=label):
+                self.assertEqual(canonical_chain(slug), slug)
+                self.assertTrue(chain_supported(slug))
+
     def test_consumer_keys_cover_the_chains_the_consumer_knows(self):
         for key in ("ethereum", "bsc", "hyperevm", "opbnb", "polygon-zkevm", "worldchain"):
             self.assertIn(key, CONSUMER_CHAIN_KEYS)
