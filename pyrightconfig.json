@@ -1,6 +1,15 @@
 {
-  "include": ["immunefi"],
-  "exclude": ["**/__pycache__", ".venv", "build", "dist", "data"],
+  "include": [
+    "immunefi",
+    "historical_hacks"
+  ],
+  "exclude": [
+    "**/__pycache__",
+    ".venv",
+    "build",
+    "dist",
+    "data"
+  ],
   "typeCheckingMode": "standard",
   "pythonVersion": "3.10",
   "reportPrivateImportUsage": false
