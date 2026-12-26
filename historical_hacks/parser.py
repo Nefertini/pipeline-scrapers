@@ -21,13 +21,54 @@ _TX_RE = re.compile(r"0x[a-fA-F0-9]{64}")
 _HEX_BYTES_RE = re.compile(r'hex"([0-9a-fA-F]{64})"')
 _CHEATCODE = "0x7109709ecfa91a80626ff3989d68f67f5b1dd12d"
 _INFRA = {_CHEATCODE, "0x" + "00" * 20}
-# Attacker labels are matched as standalone tokens so a real target named e.g.
-# ``CheatPool`` or ``ConsoleVault`` is not dropped: the word must not be part of
-# a longer alphabetic identifier (trailing digits such as ``attacker2`` are ok).
-_ATTACKER_RE = re.compile(
-    r"(?<![A-Za-z])(?:attacker|hacker|exploiter|badactor|evil|cheat|console|vm)(?![A-Za-z])",
-    re.I,
+#: Words that mark an address as the attacker's side of the exploit.  They are
+#: matched per identifier *word* (``ATTACK_CONTRACT`` -> ``attack``/``contract``,
+#: ``attackerEOA`` -> ``attacker``/``eoa``) rather than as a standalone token, so
+#: ``ATTACK_CONTRACT``, ``attackContract`` and ``ExploitContract`` are all caught,
+#: while a genuine target such as ``CheatPool`` or ``ConsoleVault`` is not.
+_ATTACKER_WORDS = frozenset(
+    {
+        "attacker",
+        "attackers",
+        "attack",
+        "attacks",
+        "exploit",
+        "exploits",
+        "exploiter",
+        "exploiters",
+        "exploited",
+        "hack",
+        "hacks",
+        "hacker",
+        "hackers",
+        "hacked",
+        "malicious",
+        "evil",
+        "badactor",
+    }
 )
+#: Compound labels that name the attacker's tooling even when a word split does
+#: not separate them (``attackcontract``).
+_ATTACKER_COMPOUNDS = frozenset(
+    {
+        "attackcontract",
+        "attackcontracts",
+        "attackdeployer",
+        "attackhelper",
+        "attackereoa",
+        "attackercontract",
+        "attackeraddress",
+        "exploitcontract",
+        "exploitercontract",
+        "hackcontract",
+    }
+)
+#: Labels that only ever name the test harness (cheatcodes handle), never a
+#: victim.  Matched against the whole identifier so ``CheatPool`` is spared.
+_INFRA_LABELS = frozenset(
+    {"cheat", "cheats", "cheatcode", "cheatcodes", "vm", "hevm", "console", "forge"}
+)
+_IDENT_PART_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 _TOKEN_TYPE_RE = re.compile(r"\b(?:IERC20|IERC721|IERC1155|ERC20|ERC721|ERC1155)\b")
 _TOKEN_NAME_RE = re.compile(
     r"token|erc20|erc721|erc1155|usdc|usdt|dai|weth|wbtc|busd|usde|usds|"
@@ -292,15 +333,35 @@ def resolve_tx_hash(expression: str, declarations: Dict[str, str], depth: int = 
     return ""
 
 
+_TX_HEADER_RE = re.compile(
+    r"(?im)^\s*(?://|\*)?\s*@?\s*"
+    r"(?:attack\s+tx|tx\s+hash|txhash|transaction(?:\s+hash)?|tx)\s*:?"
+    r"[^\n]*?(0x[a-fA-F0-9]{64})"
+)
+_TX_URL_LINE_RE = re.compile(r"(?im)^\s*(?://|\*)[^\n]*?/tx/[^\s]*?(0x[a-fA-F0-9]{64})")
+
+
+def _tx_hash_header(text: str) -> str:
+    """Transaction hash the PoC's own ``// Attack Tx`` header names, if any.
+
+    The corpus spells the header several ways (``Attack Tx:``, ``TX :``,
+    ``Txhash :``, ``@TX`` plus an explorer URL on the next line) and the URL can
+    carry a chain segment before the hash, so both a keyword line and any
+    commented ``.../tx/0x...`` link are accepted.
+    """
+    for pattern in (_TX_HEADER_RE, _TX_URL_LINE_RE):
+        match = pattern.search(text)
+        if match:
+            return match.group(1)
+    return ""
+
+
 def _tx_hash_from(
     text: str, expressions: Sequence[str] = (), declarations: Optional[Dict[str, str]] = None
 ) -> str:
-    for match in re.finditer(
-        r"(?im)^\s*//\s*(?:Attack\s+Tx|Transaction|TX|Tx)\s*:?\s*(?:https?://\S+/tx/)?"
-        r"(0x[a-fA-F0-9]{64})",
-        text,
-    ):
-        return match.group(1)
+    header = _tx_hash_header(text)
+    if header:
+        return header
     for expression in expressions:
         found = resolve_tx_hash(expression, declarations or {})
         if found:
@@ -349,6 +410,49 @@ def _statement_label(statement: str, address: str) -> Tuple[str, str]:
     return (names[-1] if names else "", lhs.strip())
 
 
+def _identifier_words(label: str) -> List[str]:
+    words: List[str] = []
+    for chunk in re.split(r"[^A-Za-z0-9]+", label):
+        if chunk:
+            words.extend(part.lower() for part in _IDENT_PART_RE.findall(chunk))
+    return words
+
+
+def _is_attacker_label(label: str) -> bool:
+    normalised = re.sub(r"[^a-z0-9]+", "", label.lower())
+    if normalised in _ATTACKER_COMPOUNDS:
+        return True
+    return any(word in _ATTACKER_WORDS for word in _identifier_words(label))
+
+
+def _is_infra_label(label: str) -> bool:
+    return re.sub(r"[^a-z0-9]+", "", label.lower()) in _INFRA_LABELS
+
+
+#: The PoC's own ``// Vulnerable Contract : ...`` annotation.  The corpus writes
+#: both the bare address and an explorer URL (``.../address/0x...``), so the
+#: first address on the annotated line is taken rather than requiring a bare
+#: literal immediately after the colon.
+_COMMENT_TARGET_RE = re.compile(
+    r"(?im)^\s*//\s*(?:Vulnerable\s+Contract(?:\s+Code)?|Target|Protocol|Victim)\s*:"
+    r"[^\n]*?(0x[a-fA-F0-9]{40})"
+)
+
+#: The PoC's own declaration of the attacker side.  These addresses are never a
+#: scope target, even when the code only names them as a ``prank`` argument.
+_ATTACK_HEADER_RE = re.compile(
+    r"(?im)^\s*//\s*(?:"
+    r"attackers?|hackers?|exploiters?|"
+    r"attack\s+(?:contracts?|address(?:es)?|eoa|deployer|helper)s?|"
+    r"exploit\s+contracts?"
+    r")\s*\d*\s*:\s*[^\n]*?(0x[a-fA-F0-9]{40})"
+)
+
+
+def _attacker_header_addresses(text: str) -> set[str]:
+    return {match.group(1).lower() for match in _ATTACK_HEADER_RE.finditer(text)}
+
+
 def extract_addresses(text: str, code: str) -> Tuple[List[TargetAddress], List[TokenHint], Dict[str, Any]]:
     labels: Dict[str, str] = {}
     types: Dict[str, str] = {}
@@ -363,61 +467,76 @@ def extract_addresses(text: str, code: str) -> Tuple[List[TargetAddress], List[T
             labels.setdefault(address, "")
 
     comment_targets: List[str] = []
-    for match in re.finditer(
-        r"(?im)^\s*//\s*(?:Vulnerable\s+Contract|Target|Protocol|Victim)\s*:\s*"
-        r"(0x[a-fA-F0-9]{40})",
-        text,
-    ):
-        comment_targets.append(match.group(1).lower())
+    for match in _COMMENT_TARGET_RE.finditer(text):
+        address = match.group(1).lower()
+        if address not in comment_targets:
+            comment_targets.append(address)
 
-    candidates: List[Tuple[str, str, bool]] = []
+    # The PoC's own annotation is ground truth: the contract it blames is a
+    # scope target even when its variable is a token (S10-2) or is outranked by
+    # the router/pair/vault literals the exploit also touches (S10-3).
+    targets: List[TargetAddress] = [
+        TargetAddress(
+            address=address,
+            label=labels.get(address) or "vulnerable_contract",
+            role="target",
+        )
+        for address in comment_targets
+        if address not in _INFRA
+    ]
+    victim_addresses = {target.address for target in targets}
+    attacker_addresses = _attacker_header_addresses(text)
+
+    hints: List[TokenHint] = []
+    primary: List[Tuple[str, str, bool]] = []
     for address, label in labels.items():
-        if address in _INFRA:
+        if address in victim_addresses or address in _INFRA:
+            continue
+        if address in attacker_addresses:
             continue
         if re.fullmatch(r"0x0{39}[1-9a-f]", address):
             continue
-        if _ATTACKER_RE.search(label):
+        if _is_attacker_label(label) or _is_infra_label(label):
             continue
         type_text = types.get(address, "")
         tokenish = bool(_TOKEN_TYPE_RE.search(type_text) or _TOKEN_NAME_RE.search(label))
-        candidates.append((address, label, tokenish))
+        if tokenish:
+            hints.append(TokenHint(address=address, label=label))
+        else:
+            primary.append((address, label, tokenish))
 
-    tokens = [
-        TokenHint(address=address, label=label)
-        for address, label, tokenish in candidates
-        if tokenish
-    ][:20]
+    def score(item: Tuple[str, str, bool]) -> Tuple[int, int]:
+        _address, label, _tokenish = item
+        value = 3 if _TARGET_NAME_RE.search(label) else 0
+        value += 1 if label[:1].isupper() else 0
+        return (value, -labels_index(labels, _address))
 
-    targets: List[TargetAddress] = []
-    primary = [item for item in candidates if not item[2]]
-    if primary:
-        def score(item: Tuple[str, str, bool]) -> Tuple[int, int]:
-            _address, label, _tokenish = item
-            value = 3 if _TARGET_NAME_RE.search(label) else 0
-            value += 1 if label[:1].isupper() else 0
-            return (value, -labels_index(labels, _address))
-
-        for address, label, _tokenish in sorted(primary, key=score, reverse=True)[:10]:
-            targets.append(TargetAddress(address=address, label=label, role="target"))
-    elif candidates:
-        def fallback_score(item: Tuple[str, str, bool]) -> Tuple[int, int]:
-            address, label, _tokenish = item
-            value = 3 if _TARGET_NAME_RE.search(label) else 0
-            return (value, -labels_index(labels, address))
-
-        address, label, _tokenish = sorted(candidates, key=fallback_score, reverse=True)[0]
+    for address, label, _tokenish in sorted(primary, key=score, reverse=True)[:10]:
         targets.append(TargetAddress(address=address, label=label, role="target"))
 
-    if not targets:
-        for address in comment_targets:
-            targets.append(TargetAddress(address=address, label="vulnerable_contract", role="target"))
+    if not targets and hints:
+        # Nothing but token-like addresses: promote the best one so the record
+        # still has a scope target instead of being dropped outright.
+        ranked = sorted(
+            hints,
+            key=lambda hint: (
+                3 if _TARGET_NAME_RE.search(hint.label) else 0,
+                1 if hint.label[:1].isupper() else 0,
+            ),
+            reverse=True,
+        )
+        best = ranked[0]
+        targets.append(TargetAddress(address=best.address, label=best.label, role="target"))
+        hints = [hint for hint in hints if hint.address != best.address]
 
     diagnostics = {
         "address_count": len(labels),
-        "token_hint_count": len(tokens),
+        "token_hint_count": len(hints),
         "comment_target_count": len(comment_targets),
+        "victim_count": len(victim_addresses),
+        "attacker_header_count": len(attacker_addresses),
     }
-    return targets, tokens, diagnostics
+    return targets, hints[:20], diagnostics
 
 
 def labels_index(labels: Dict[str, str], address: str) -> int:
@@ -482,6 +601,25 @@ def _fork_details(
     return chain, fork_block, block_expression, block_inferred, tx_hash, diagnostics
 
 
+def _hack_block(
+    fork_block: int, block_inferred: bool, header_tx: str
+) -> Tuple[int, str]:
+    """The block the exploit *ran in*, plus how it was established.
+
+    ``fork_block`` is normally the pre-attack block.  When the PoC writes
+    ``ATTACK_BLOCK - 1`` the subtraction itself says so; when it forks at a bare
+    literal but still names the attack transaction in its ``// Attack Tx``
+    header, the DeFiHackLabs convention is the same one-block gap, so the
+    transaction mined at ``fork_block + 1``.  Without either signal only the
+    fork block is known and ``hack_block`` must not pretend otherwise.
+    """
+    if block_inferred:
+        return fork_block + 1, "fork_literal_minus_one"
+    if header_tx:
+        return fork_block + 1, "attack_tx_convention"
+    return fork_block, "fork_literal"
+
+
 def parse_foundry_source(
     text: str,
     path: str,
@@ -515,10 +653,13 @@ def parse_foundry_source(
     category, categories = _category(text, path)
     project = _project_name(path)
     date = _date_from_path(path)
-    hack_block = fork_block + 1 if block_inferred else fork_block
+    hack_block, hack_block_source = _hack_block(
+        fork_block, block_inferred, _tx_hash_header(text)
+    )
     diagnostics: Dict[str, Any] = {
         "fork_calls": fork_calls,
         "block_provenance": "fork_call",
+        "hack_block_source": hack_block_source,
         "declarations": {
             key: value for key, value in declarations.items() if key in block_expression
         },
@@ -535,6 +676,7 @@ def parse_foundry_source(
         hack_block=hack_block,
         block_expression=block_expression,
         block_inferred=block_inferred,
+        hack_block_source=hack_block_source,
         block_provenance="fork_call",
         tx_hash=tx_hash,
         targets=targets,

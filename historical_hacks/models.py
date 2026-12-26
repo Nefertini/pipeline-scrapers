@@ -36,6 +36,11 @@ class HistoricalHack:
     hack_block: Optional[int]
     block_expression: str = ""
     block_inferred: bool = False
+    #: How ``hack_block`` was obtained: ``fork_literal_minus_one`` (the PoC
+    #: forks at ``ATTACK_BLOCK - 1``), ``attack_tx_convention`` (DeFiHackLabs
+    #: forks one block before the transaction it names, so the exploit ran at
+    #: ``fork_block + 1``), or ``fork_literal`` (only the fork block is known).
+    hack_block_source: str = "fork_literal"
     #: Where ``fork_block`` came from: ``fork_call`` when a cheatcode in this
     #: PoC named it, ``none`` otherwise.  A block with no provenance must never
     #: be forked: it would silently audit a height the exploit never used.
@@ -57,6 +62,20 @@ class HistoricalHack:
         return chain_id_for(self.chain)
 
     @property
+    def chain_slug(self) -> Optional[str]:
+        """Canonical lower-case chain key the consumer pipeline can resolve."""
+        from .chains import canonical_chain
+
+        return canonical_chain(self.chain)
+
+    @property
+    def chain_supported(self) -> bool:
+        """Whether the consumer can place this record on a chain at all."""
+        from .chains import chain_supported
+
+        return chain_supported(self.chain)
+
+    @property
     def slug(self) -> str:
         safe = "".join(ch if ch.isalnum() else "-" for ch in self.project.lower()).strip("-")
         return f"{safe or 'unknown'}-{self.date or 'undated'}-{_short_hash(self.path)}"
@@ -71,10 +90,13 @@ class HistoricalHack:
             "date": self.date,
             "chain": self.chain,
             "chain_id": self.chain_id,
+            "chain_slug": self.chain_slug,
+            "chain_supported": self.chain_supported,
             "fork_block": self.fork_block,
             "hack_block": self.hack_block,
             "block_expression": self.block_expression,
             "block_inferred": self.block_inferred,
+            "hack_block_source": self.hack_block_source,
             "block_provenance": self.block_provenance,
             "tx_hash": self.tx_hash,
             "targets": [target.to_dict() for target in self.targets],

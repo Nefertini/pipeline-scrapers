@@ -5,6 +5,7 @@ PoCs or standalone Solidity packs, and emits deterministic bounty + manifest
 JSON files.  It never executes the exploit code.
 """
 
+from .chains import CHAIN_SLUGS, canonical_chain, chain_supported
 from .collect import Collection, collect_source
 from .export import (
     BOUNTIES_NAME,
@@ -27,6 +28,7 @@ from .sources import SOURCES, SourceError, SourceSpec, clone_or_update, get_sour
 
 __all__ = [
     "BOUNTIES_NAME",
+    "CHAIN_SLUGS",
     "MANIFEST_NAME",
     "SOURCES",
     "Collection",
@@ -39,6 +41,8 @@ __all__ = [
     "bounty_record",
     "build_bounties",
     "build_manifest",
+    "canonical_chain",
+    "chain_supported",
     "clone_or_update",
     "collect_source",
     "get_source",

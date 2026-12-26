@@ -287,6 +287,11 @@ _URL_HINTS: Dict[str, str] = {
     "ftmscan.com": "Fantom",
     "gnosisscan.io": "Gnosis",
     "celoscan.io": "Celo",
+    # The Moon-family shares ``moonscan.io``; the chain-specific hosts must be
+    # matched before the generic one or every Moonriver URL resolves to
+    # Moonbeam (and exports a chain/URL pair that disagree with each other).
+    "moonriver.moonscan.io": "Moonriver",
+    "moonbeam.moonscan.io": "Moonbeam",
     "moonscan.io": "Moonbeam",
     "lineascan.build": "Linea",
     "scrollscan.com": "Scroll",
@@ -424,6 +429,13 @@ def _chain_from_tokens(text: str) -> Optional[str]:
     return generic
 
 
+def _host_of(value: str) -> str:
+    match = re.match(r"(?i)^(?:[a-z][a-z0-9+.-]*://)?([^/\s?#]+)", value.strip())
+    if not match:
+        return ""
+    return match.group(1).rsplit("@", 1)[-1].split(":", 1)[0].lower()
+
+
 def normalize_chain(value: str) -> Optional[str]:
     text = value.strip().strip("\"'").lower()
     if not text:
@@ -433,9 +445,14 @@ def normalize_chain(value: str) -> Optional[str]:
     for chain in CHAIN_IDS:
         if text == chain.lower():
             return chain
+    # An exact explorer host is authoritative: ``moonriver.moonscan.io`` names
+    # Moonriver even though the generic ``moonscan.io`` suffix says Moonbeam.
+    host = _host_of(text)
+    if host in _URL_HINTS:
+        return _URL_HINTS[host]
     # Longest host first: ``optimistic.etherscan.io`` must beat ``etherscan.io``.
-    for host, chain in sorted(_URL_HINTS.items(), key=lambda item: -len(item[0])):
-        if host in text:
+    for hint_host, chain in sorted(_URL_HINTS.items(), key=lambda item: -len(item[0])):
+        if hint_host in text:
             return chain
     return _chain_from_tokens(text)
 
@@ -450,6 +467,103 @@ def explorer_for(chain: Optional[str]) -> Optional[str]:
 
 def chain_from_env_text(text: str) -> Optional[str]:
     return _chain_from_tokens(text.lower())
+
+
+#: Canonical, lower-case chain keys shared with the consumer pipeline
+#: (``neural-evm-hunter.ingest_encode.CHAIN_IDS`` / ``chain_rpc``).  The package
+#: keeps CamelCase labels for humans, but a consumer resolves a chain by its
+#: canonical key, so the exporter emits this form.
+_SLUG_OVERRIDES: Dict[str, str] = {
+    # The consumer spells this one differently from its display label.
+    "World": "worldchain",
+}
+
+
+def _slugify(label: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+
+
+CHAIN_SLUGS: Dict[str, str] = {
+    label: _SLUG_OVERRIDES.get(label, _slugify(label)) for label in CHAIN_IDS
+}
+
+
+def canonical_chain(chain: Optional[str]) -> Optional[str]:
+    """Canonical lower-case key for ``chain`` (a label, alias or URL), if known."""
+    if not chain:
+        return None
+    if chain in CHAIN_SLUGS:
+        return CHAIN_SLUGS[chain]
+    label = normalize_chain(chain)
+    if label is None:
+        return None
+    return CHAIN_SLUGS.get(label)
+
+
+#: Canonical keys the consumer pipeline can turn into a chain id and an RPC
+#: endpoint (``neural-evm-hunter.sourcify.CHAIN_IDS``, audited at ``87e5646``).
+#: A record whose chain is not in here reaches the consumer as a valid bounty it
+#: cannot place, so the exporter marks it instead of letting it fail silently.
+CONSUMER_CHAIN_KEYS = frozenset(
+    {
+        "arbitrum",
+        "aurora",
+        "avalanche",
+        "base",
+        "berachain",
+        "blast",
+        "bob",
+        "bsc",
+        "celo",
+        "corn",
+        "ethereum",
+        "fantom",
+        "flare",
+        "fraxtal",
+        "gnosis",
+        "hemi",
+        "hyperevm",
+        "immutable",
+        "ink",
+        "intuition",
+        "kaia",
+        "katana",
+        "klaytn",
+        "linea",
+        "mainnet",
+        "mantle",
+        "megaeth",
+        "mode",
+        "monad",
+        "moonbeam",
+        "morph",
+        "opbnb",
+        "optimism",
+        "plasma",
+        "plume",
+        "polygon",
+        "polygon-zkevm",
+        "ronin",
+        "rootstock",
+        "scroll",
+        "sei",
+        "sonic",
+        "stable",
+        "tac",
+        "unichain",
+        "world-chain",
+        "worldchain",
+        "x-layer",
+        "zero",
+        "zksync",
+        "zora",
+    }
+)
+
+
+def chain_supported(chain: Optional[str]) -> bool:
+    """Whether the consumer can resolve ``chain`` to a chain id and an endpoint."""
+    return canonical_chain(chain) in CONSUMER_CHAIN_KEYS
 
 
 def known_chains() -> Iterable[str]:

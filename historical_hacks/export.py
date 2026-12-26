@@ -42,6 +42,7 @@ def _target_url(record: HistoricalHack, address: str) -> str:
 
 
 def bounty_record(record: HistoricalHack) -> Dict[str, Any]:
+    chain_key = record.chain_slug or record.chain or ""
     assets = [
         {
             "type": "smart_contract",
@@ -50,7 +51,7 @@ def bounty_record(record: HistoricalHack) -> Dict[str, Any]:
             "description": " ".join(
                 item for item in (record.project, target.label, record.exploit_category) if item
             ),
-            "chain": record.chain or "",
+            "chain": chain_key,
             "label": target.label,
         }
         for target in record.targets
@@ -71,8 +72,12 @@ def bounty_record(record: HistoricalHack) -> Dict[str, Any]:
         "invite_only": False,
         "block_number": record.hack_block,
         "fork_block": record.fork_block,
-        "chain": record.chain,
+        # The canonical key is what a consumer resolves; the display label is
+        # kept alongside it so the membership is still readable.
+        "chain": chain_key,
+        "chain_label": record.chain,
         "chain_id": record.chain_id,
+        "chain_supported": record.chain_supported,
         "historical": {
             "source": record.source,
             "reference_poc_path": record.reference_poc_path,

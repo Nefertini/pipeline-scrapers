@@ -25,11 +25,17 @@ Outputs:
 
 - `historical_bounties.json` — accepted directly by
   `neural-evm-hunter/run_pipeline.py --bounties-json`. `block_number` is the
-  hack block; `fork_block` is the pinned fork block (the hack block minus one
-  when the PoC itself forks at `ATTACK_BLOCK - 1`).
+  block the exploit ran in, with `hack_block_source` recording how it was
+  established (`fork_literal_minus_one`, `attack_tx_convention`, or
+  `fork_literal` when only the fork block is known); `fork_block` is the pinned
+  fork block. `chain` is the canonical lower-case key the consumer resolves
+  (`chain_label` keeps the display name), and `chain_supported` is false when
+  the consumer has no chain id / endpoint for it.
 - `historical_manifest.json` — ground truth (fork/hack block, chain, targets,
   token hints, category, reference `.sol` path) plus every skipped file and the
-  parser reason, so recall is auditable.
+  parser reason, so recall is auditable. Every scope target the PoC annotates
+  with `// Vulnerable Contract : ...` (bare address or explorer URL) is exported
+  first, ahead of routers, pairs and flash-loan sources.
 
 The parser never executes Solidity. It resolves `uint256`/`int`/`string`/`bytes32`
 constants, named RPC aliases, URL chains, `vm.envOr`/`vm.envString` hints,
